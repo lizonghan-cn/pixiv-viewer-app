@@ -1133,25 +1133,27 @@ img[src*="https://api.moedog.org/qr/?url="]
       align-items stretch !important
       height 100%
       min-height 0 !important
-    .ia-right
-      display block !important
-      order 1
-      flex 0 0 auto
-      max-height 40vh
-      overflow-y auto
-      -webkit-overflow-scrolling touch
-      margin 0 !important
-      padding calc(1.05rem + var(--status-bar-height)) 8px 0 !important
     .ia-left
       display block !important
-      order 2
+      order 1
       flex 1 1 auto
       min-height 0 !important
       width 100% !important
       margin 0 !important
-      padding 0 !important
+      padding calc(1.05rem + var(--status-bar-height)) 0 0 !important
+      box-sizing border-box
       overflow-y auto
       -webkit-overflow-scrolling touch
+    .ia-right
+      display block !important
+      order 2
+      flex 0 0 auto
+      max-height 38vh
+      overflow-y auto
+      -webkit-overflow-scrolling touch
+      margin 0 !important
+      padding 0 8px calc(86px + env(safe-area-inset-bottom)) !important
+      border-top 1px solid #eee
     ::v-deep .image-box
       display none !important
     ::v-deep .novel_text:not(.vertical)
