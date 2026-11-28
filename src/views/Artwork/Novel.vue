@@ -1100,50 +1100,67 @@ img[src*="https://api.moedog.org/qr/?url="]
       margin 20px 10px !important
       padding 20px 30px
 
-  // 阅读模式：正文占满屏幕自己滚，封面/侧栏按钮全部收起，顶部返回键常驻
+  // 阅读模式：一屏装下「信息 + 正文」，正文在自己的区域里自由滚动
   .reading_btn
     position fixed
-    right 14px
-    bottom calc(18px + env(safe-area-inset-bottom))
+    right 12px
+    bottom calc(24px + env(safe-area-inset-bottom))
     z-index 999
     display flex
     align-items center
     justify-content center
-    width 46px
-    height 46px
+    width 62px
+    height 62px
     border-radius 50%
-    font-size 24px
+    font-size 32px
     color #fff
-    background rgba(0, 0, 0, 0.45)
-    box-shadow 0 2px 10px rgba(0, 0, 0, 0.25)
+    background rgba(0, 0, 0, 0.5)
+    box-shadow 0 3px 12px rgba(0, 0, 0, 0.3)
     cursor pointer
 
   .artwork.novel.reading
-    .ia-left
-      position fixed
-      top 0
-      left 0
-      right 0
-      bottom 0
-      display block
-      width 100% !important
-      height auto !important
+    position fixed
+    top 0
+    left 0
+    right 0
+    bottom 0
+    z-index 60
+    background #fff
+    overflow hidden
+    .ia-cont
+      display flex !important
+      flex-direction column
+      align-items stretch !important
+      height 100%
       min-height 0 !important
-      margin 0 !important
-      padding calc(1.15rem + var(--status-bar-height)) 0 1.4rem !important
-      box-sizing border-box
+    .ia-right
+      display block !important
+      order 1
+      flex 0 0 auto
+      max-height 40vh
       overflow-y auto
       -webkit-overflow-scrolling touch
-      z-index 60
-    .ia-right
-      display none !important
+      margin 0 !important
+      padding calc(1.05rem + var(--status-bar-height)) 8px 0 !important
+    .ia-left
+      display block !important
+      order 2
+      flex 1 1 auto
+      min-height 0 !important
+      width 100% !important
+      margin 0 !important
+      padding 0 !important
+      overflow-y auto
+      -webkit-overflow-scrolling touch
     ::v-deep .image-box
       display none !important
     ::v-deep .novel_text:not(.vertical)
       width 100% !important
       margin 0 !important
-      padding 0 18px !important
+      padding 0 18px 1rem !important
       box-sizing border-box
+    ::v-deep .author-card
+      display none
     ::v-deep
       .artwork-list
         height 4.5rem !important
