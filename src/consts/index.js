@@ -5,7 +5,15 @@ export const CURRENT_APP_VERSION = `v${pkg.version}`
 export const isProduction = process.env.NODE_ENV === 'production'
 export const BASE_URL = process.env.BASE_URL
 export const DEF_PXIMG_MAIN = process.env.VUE_APP_DEF_PXIMG_MAIN || 'i.pixiv.re'
-export const PXIMG_PROXY_BASE = LocalStorage.get('PXIMG_PROXY', DEF_PXIMG_MAIN)
+// 规范化图片代理地址：允许用户填带 https:// 的完整地址，
+// 也修复历史脏数据（形如 xxx/pximghttps://yyy 的重复拼接）
+function normalizePximgProxy(raw) {
+  let v = String(raw || '').trim()
+  const inner = v.match(/https?:\/\/(.+)$/)
+  if (inner) v = inner[1]
+  return v.replace(/\/+$/, '') || DEF_PXIMG_MAIN
+}
+export const PXIMG_PROXY_BASE = normalizePximgProxy(LocalStorage.get('PXIMG_PROXY', DEF_PXIMG_MAIN))
 export const PXIMG_PROXYS = process.env.VUE_APP_PXIMG_PROXYS || ''
 export const PXIMG_PID_BASE = 'https://i.loli.best/'
 export const PXIMG_TEST_IMAGE = '/user-profile/img/2022/02/03/15/54/20/22159592_fce9f5c7a908c9b601dc7e9da7a412a3_50.jpg'
