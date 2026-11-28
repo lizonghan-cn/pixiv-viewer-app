@@ -54,7 +54,13 @@
             <Icon name="del" scale="2" />
           </div>
         </div>
-        <div v-for="(word, index) in searchHistory" :key="index" class="keyword" @click="searchTag(word)">
+        <div
+          v-for="(word, index) in searchHistory"
+          :key="index"
+          v-longpress="removeHistoryFn(word)"
+          class="keyword"
+          @click="searchTag(word)"
+        >
           {{ word }}
         </div>
       </div>
@@ -144,6 +150,7 @@
 
 <script>
 import dayjs from 'dayjs'
+import { Dialog } from '@/lib/vant-apis'
 import { mapState, mapActions } from 'vuex'
 import _ from '@/lib/lodash'
 import api from '@/api'
@@ -555,6 +562,24 @@ export default {
     },
     clearHistory() {
       this.setSearchHistory(null)
+    },
+    // 长按单条搜索记录可删除
+    removeHistoryFn(word) {
+      return [
+        () => {
+          Dialog.confirm({
+            title: word,
+            message: '删除这条搜索记录？',
+            cancelButtonText: this.$t('common.cancel'),
+            confirmButtonText: this.$t('common.confirm'),
+          })
+            .then(() => {
+              this.$store.commit('removeSearchHistoryItem', word)
+            })
+            .catch(() => {})
+        },
+        { modifiers: { stop: true, prevent: true } },
+      ]
     },
     ...mapActions(['setSearchHistory']),
   },

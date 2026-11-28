@@ -225,6 +225,13 @@
         </div>
       </van-popup>
     </template>
+    <van-action-sheet
+      v-model="tagSheetShow"
+      :actions="tagSheetActions"
+      cancel-text="取消"
+      close-on-click-action
+      @select="onTagSheetSelect"
+    />
   </div>
 </template>
 
@@ -289,6 +296,12 @@ export default {
       dlPageSelectShow: false,
       dlSelectedPages: [],
       dlPageRange: '',
+      tagSheetShow: false,
+      tagSheetTag: '',
+      tagSheetActions: [
+        { name: '复制标签', value: 'copy' },
+        { name: '屏蔽这个标签', value: 'block' },
+      ],
     }
   },
   computed: {
@@ -517,21 +530,23 @@ export default {
       return false
     },
     onTagLongpress(tag) {
-      console.log('=================tag: ', tag)
-      Dialog.confirm({
-        title: this.$t('LEaBJrLF0DUhyTe6-fKYT'),
-        message: tag,
-        lockScroll: false,
-        closeOnPopstate: true,
-        cancelButtonText: this.$t('common.cancel'),
-        confirmButtonText: this.$t('common.confirm'),
-      }).then(res => {
-        if (res == 'confirm') {
-          this.$store.dispatch('appendBlockTags', [tag])
-        }
-      }).catch(() => {})
-
+      // 长按标签：复制 or 屏蔽，二选一
+      this.tagSheetTag = tag
+      this.tagSheetShow = true
       return false
+    },
+    onTagSheetSelect(action) {
+      const tag = this.tagSheetTag
+      if (!tag) return
+      if (action.value === 'copy') {
+        copyText(
+          tag,
+          () => this.$toast(this.$t('tips.copylink.succ')),
+          err => this.$toast(this.$t('tips.copy_err') + err)
+        )
+      } else if (action.value === 'block') {
+        this.$store.dispatch('appendBlockTags', [tag])
+      }
     },
     onUidLongpress(author) {
       Dialog.confirm({

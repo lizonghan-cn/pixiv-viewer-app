@@ -197,6 +197,10 @@ export default new Vuex.Store({
         LocalStorage.set('PIXIV_SearchHistory', state.searchHistory)
       }
     },
+    removeSearchHistoryItem(state, word) {
+      state.searchHistory = state.searchHistory.filter(w => w !== word)
+      LocalStorage.set('PIXIV_SearchHistory', state.searchHistory)
+    },
     saveContentSetting(state, obj) {
       state.contentSetting = obj
       LocalStorage.set('PXV_CNT_SHOW', obj)

@@ -6,7 +6,8 @@ import { retry } from '@/utils'
 import { localApi } from '.'
 
 axios.defaults.baseURL = `${PIXIV_NEXT_URL}/api/pixiv`
-axios.defaults.timeout = 20000
+// 小说正文接口要现场机翻，动辄十几秒，20s 太紧（20261128 提到 60s）
+axios.defaults.timeout = 60000
 axios.defaults.headers.post['Content-Type'] = 'application/json'
 
 if (platform.isCapacitor) {
