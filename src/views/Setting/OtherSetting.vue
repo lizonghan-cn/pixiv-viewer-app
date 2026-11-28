@@ -368,6 +368,7 @@
       <van-cell center :title="$t('zhO6bfsyPM1-GpZgyer-L')" is-link @click="importHistory" />
       <van-cell center :title="$t('VV1Yh4x2vpWMf-YwVIRSl')" is-link @click="exportHistory" />
       <van-cell center :title="$t('sync.config_title')" is-link @click="syncDialogShow = true" />
+      <van-cell center title="滚动诊断" is-link @click="showScrollDiag" />
     </van-cell-group>
 
     <van-dialog
@@ -1293,6 +1294,40 @@ export default {
         }
       }
       input.click()
+    },
+    // 滚动诊断：把可能拦住滚动的各处状态打出来，方便在手机上定位
+    showScrollDiag() {
+      const html = document.documentElement
+      const body = document.body
+      const app = document.querySelector('#app')
+      const de = document.scrollingElement
+      const cs = el => (el ? getComputedStyle(el) : null)
+      const hcs = cs(html)
+      const bcs = cs(body)
+      const acs = cs(app)
+      const fixedEls = [...document.querySelectorAll('body *')].filter(el => {
+        const s = cs(el)
+        return s && s.position === 'fixed' && s.display !== 'none' && s.visibility !== 'hidden' && el.offsetHeight > window.innerHeight * 0.8
+      }).slice(0, 5).map(el => `${el.tagName.toLowerCase()}.${(el.className || '').toString().split(' ').slice(0, 2).join('.')} z=${cs(el).zIndex} pe=${cs(el).pointerEvents}`)
+      const locks = [...document.querySelectorAll('body *')].filter(el => {
+        const s = cs(el)
+        return s && (s.overflowY === 'hidden' || s.touchAction === 'none') && el.clientHeight > window.innerHeight * 0.5 && s.overflowY !== 'visible'
+      }).slice(0, 5).map(el => `${el.tagName.toLowerCase()}.${(el.className || '').toString().split(' ').slice(0, 2).join('.')} ovfY=${cs(el).overflowY} touch=${cs(el).touchAction} h=${el.clientHeight}`)
+      const lines = [
+        `html inline: ovfY=${html.style.overflowY || '-'} touch=${html.style.touchAction || '-'}`,
+        `html computed: ovfY=${hcs.overflowY} touch=${hcs.touchAction} cls=${html.className || '-'}`,
+        `body inline: ovf=${body.style.overflow || '-'} touch=${body.style.touchAction || '-'}`,
+        `body computed: ovf=${bcs.overflow} touch=${bcs.touchAction} cls=${body.className || '-'}`,
+        `#app computed: ovf=${acs ? acs.overflow : '-'} touch=${acs ? acs.touchAction : '-'}`,
+        `scrollingElement: sh=${de.scrollHeight} ch=${de.clientHeight} top=${de.scrollTop}`,
+        `viewport: ${window.innerWidth}x${window.innerHeight}`,
+        `全屏 fixed 元素: ${fixedEls.length ? fixedEls.join(' | ') : '无'}`,
+        `大块 overflow:hidden / touch:none: ${locks.length ? locks.join(' | ') : '无'}`,
+        `弹层: overlay=${document.querySelectorAll('.van-overlay').length} popupActive=${document.querySelectorAll('.van-popup--active').length} toast=${document.querySelectorAll('.van-toast').length}`,
+      ]
+      this.$dialog
+        ? this.$dialog.alert({ title: '滚动诊断', message: lines.join('\n'), confirmButtonText: '关闭' })
+        : Dialog.alert({ title: '滚动诊断', message: lines.join('\n') })
     },
     exportSettings(action) {
       const settings = {}
