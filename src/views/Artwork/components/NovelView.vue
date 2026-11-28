@@ -132,6 +132,16 @@ export default {
     clearTimeout(this._scrollSyncTimer)
   },
   methods: {
+    // 找出真正在滚动的祖先容器：普通模式是整页，阅读模式是 .ia-left
+    getScrollEl() {
+      let el = this.$el && this.$el.parentElement
+      while (el && el !== document.body) {
+        const oy = getComputedStyle(el).overflowY
+        if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1) return el
+        el = el.parentElement
+      }
+      return document.documentElement
+    },
     async restoreScrollPosition() {
       try {
         if (!this.artwork.id || (this.textConfig.direction == 'h' && this.isShrink)) {
@@ -141,7 +151,7 @@ export default {
         console.log('restoreScrollPosition: ', position)
         if (!position) return
         if (this.textConfig.direction == 'h') {
-          document.documentElement.scrollTop = position
+          this.getScrollEl().scrollTop = position
         } else if (this.textConfig.direction == 'hc') {
           const m = this.getHcMetrics()
           const pos = Number(position)
@@ -203,7 +213,7 @@ export default {
         this.$store.commit('setIsNovelViewShrink', false)
         this.textConfig.direction == 'h' && this.$nextTick(() => {
           getCache(`novel.scroll.${this.artwork.id}`).then(position => {
-            if (position) document.documentElement.scrollTop = position
+            if (position) this.getScrollEl().scrollTop = position
           })
         })
       }

@@ -1,8 +1,11 @@
 <template>
-  <div class="artwork novel">
+  <div class="artwork novel" :class="{ reading: readingMode }">
     <TopBar />
     <div v-if="!useNovelWebview" class="more_btn" @click="toggleNovelConfigShow">
       <Icon class="icon" name="novel_setting" />
+    </div>
+    <div v-if="!useNovelWebview && !loading" class="reading_btn" @click="toggleReading">
+      <van-icon :name="readingMode ? 'cross' : 'notes-o'" />
     </div>
     <div class="ia-cont" :class="{ isCollapseMeta, isSafari }">
       <div class="ia-left">
@@ -240,10 +243,15 @@ export default {
     this.recordScrollPosition()
     next()
   },
+  beforeDestroy() {
+    // 离开页面时务必解锁整页滚动，否则其它页面会滚不动
+    document.documentElement.style.overflowY = ''
+  },
   data() {
     return {
       loading: false,
       loadSeq: 0,
+      readingMode: false,
       artwork: {},
       novelText: {},
       novelHtml: '',
@@ -351,6 +359,10 @@ export default {
     showComments(val) {
       document.documentElement.style.overflowY = val ? 'hidden' : ''
     },
+    readingMode(val) {
+      // 阅读模式下锁住整页滚动，只让正文容器自己滚
+      document.documentElement.style.overflowY = val || this.showComments ? 'hidden' : ''
+    },
   },
   mounted() {
     this.init()
@@ -358,9 +370,18 @@ export default {
   methods: {
     recordScrollPosition() {
       if (this.useNovelWebview) return
-      const position = novelTextConfig.direction == 'h' ? document.documentElement.scrollTop : this.$refs.novelView?.$refs?.view?.scrollLeft
+      // 阅读模式下滚动的是正文容器，普通模式滚动的是整页
+      const scrollEl = this.$refs.novelView?.getScrollEl?.() || document.documentElement
+      const position = novelTextConfig.direction == 'h' ? scrollEl.scrollTop : this.$refs.novelView?.$refs?.view?.scrollLeft
       console.log('recordScrollPosition: ', position)
       setCache(`novel.scroll.${this.artwork.id}`, position)
+    },
+    toggleReading() {
+      this.readingMode = !this.readingMode
+      const scrollEl = this.$refs.novelView?.getScrollEl?.()
+      if (scrollEl && scrollEl !== document.documentElement) {
+        this.$nextTick(() => { scrollEl.scrollTop = 0 })
+      }
     },
     init() {
       // 每次切换小说都递增序号，晚到的旧请求直接丢弃，避免串本
@@ -1078,6 +1099,51 @@ img[src*="https://api.moedog.org/qr/?url="]
     .artwork-meta
       margin 20px 10px !important
       padding 20px 30px
+
+  // 阅读模式：正文占满屏幕自己滚，封面/侧栏按钮全部收起，顶部返回键常驻
+  .reading_btn
+    position fixed
+    right 14px
+    bottom calc(18px + env(safe-area-inset-bottom))
+    z-index 999
+    display flex
+    align-items center
+    justify-content center
+    width 46px
+    height 46px
+    border-radius 50%
+    font-size 24px
+    color #fff
+    background rgba(0, 0, 0, 0.45)
+    box-shadow 0 2px 10px rgba(0, 0, 0, 0.25)
+    cursor pointer
+
+  .artwork.novel.reading
+    .ia-left
+      position fixed
+      top 0
+      left 0
+      right 0
+      bottom 0
+      display block
+      width 100% !important
+      height auto !important
+      min-height 0 !important
+      margin 0 !important
+      padding calc(1.15rem + var(--status-bar-height)) 0 1.4rem !important
+      box-sizing border-box
+      overflow-y auto
+      -webkit-overflow-scrolling touch
+      z-index 60
+    .ia-right
+      display none !important
+    ::v-deep .image-box
+      display none !important
+    ::v-deep .novel_text:not(.vertical)
+      width 100% !important
+      margin 0 !important
+      padding 0 18px !important
+      box-sizing border-box
     ::v-deep
       .artwork-list
         height 4.5rem !important
