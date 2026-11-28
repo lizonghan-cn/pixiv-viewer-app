@@ -21,6 +21,15 @@ export default {
   name: 'App',
   components: { Preload, FpsDemo },
   data: () => ({ platform }),
+  watch: {
+    // 兜底：任何页面跳转都清掉可能残留在 html 上的滚动锁，
+    // 否则会出现「能切页但整站滑不动」
+    $route() {
+      if (document.documentElement.style.overflowY === 'hidden') {
+        document.documentElement.style.overflowY = ''
+      }
+    },
+  },
   computed: {
     showFpsDemo() {
       return store.state.appSetting.showFpsDemo

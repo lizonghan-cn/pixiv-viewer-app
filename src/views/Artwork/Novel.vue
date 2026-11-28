@@ -365,9 +365,7 @@ export default {
         this.init()
       }
     },
-    showComments(val) {
-      document.documentElement.style.overflowY = val ? 'hidden' : ''
-    },
+    // 滚动锁交给 van-popup 的 lock-scroll，不再手动改 html 的 overflow
   },
   mounted() {
     this.init()

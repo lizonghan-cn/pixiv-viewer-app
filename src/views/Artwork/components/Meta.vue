@@ -338,9 +338,8 @@ export default {
         val && this.checkBookmarked()
       },
     },
-    showComments(val) {
-      document.documentElement.style.overflowY = val ? 'hidden' : ''
-    },
+    // 注释弹层的滚动锁交给 van-popup 自己的 lock-scroll，
+    // 手动改 html 的 overflow 会在未关闭就跳转时把整站滚动锁死
   },
   mounted() {
     if (!this.hidePIDMask) {
