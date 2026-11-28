@@ -243,6 +243,7 @@ export default {
   data() {
     return {
       loading: false,
+      loadSeq: 0,
       artwork: {},
       novelText: {},
       novelHtml: '',
@@ -362,21 +363,24 @@ export default {
       setCache(`novel.scroll.${this.artwork.id}`, position)
     },
     init() {
+      // 每次切换小说都递增序号，晚到的旧请求直接丢弃，避免串本
+      const seq = ++this.loadSeq
       this.loading = true
       const id = +this.$route.params.id
       this.artwork = {}
       this.novelText = {}
       this.novelHtml = ''
       Promise.all([
-        this.getArtwork(id),
-        this.getNovelText(id),
+        this.getArtwork(id, seq),
+        this.getNovelText(id, seq),
       ]).finally(() => {
-        this.loading = false
+        if (seq === this.loadSeq) this.loading = false
       })
     },
-    async getNovelText(id) {
+    async getNovelText(id, seq) {
       if (this.useNovelWebview) {
         const res = await api.getNovelHtml(id)
+        if (this.loadSeq !== seq) return
         if (!res) return
         this.novelHtml = res
         const json = JSON.parse(res.match(/novel:\s({.+}),/)?.[1])
@@ -390,6 +394,7 @@ export default {
         novelTextBak = json.text
       } else {
         const res = await api.getNovelText(id)
+        if (this.loadSeq !== seq) return
         if (res.status === 0) {
           this.novelText = res.data
           novelTextBak = res.data.text
@@ -402,8 +407,9 @@ export default {
         }
       }
     },
-    async getArtwork(id) {
+    async getArtwork(id, seq) {
       const res = await api.getNovelDetail(id)
+      if (this.loadSeq !== seq) return
       if (res.status === 0) {
         this.artwork = res.data
 
@@ -415,6 +421,7 @@ export default {
         }
 
         let historyList = await getCache('novels.history', [])
+        if (this.loadSeq !== seq) return
         if (!Array.isArray(historyList)) historyList = []
         // if (historyList.length > 100) historyList = historyList.slice(0, 100)
         historyList = _.uniqBy([res.data, ...historyList], 'id')
