@@ -337,6 +337,7 @@ export default {
         !store.state.appSetting.useNovelWebview && { text: 'PDF', val: 'pdf' },
         !store.state.isMobile && ({ text: `PDF(${i18n.t('Uf25j8CV8zHmOiUk7dn-M')})`, val: 'print' }),
         !store.state.appSetting.useNovelWebview && { text: 'EPUB', val: 'epub' },
+        { text: 'EPUB（服务器·含插图译文）', val: 'epub_srv' },
         this.artwork.series && this.artwork.series.id && { text: i18n.t('novel.series.epub_btn'), val: 'epub_series' },
       ].filter(Boolean)
     },
@@ -636,6 +637,20 @@ export default {
           const res = await convertHtmlToEpub(el.innerHTML, style, this.artwork)
           return res
         },
+        // 由服务端生成：带插图、带译文，比本地拼的完整
+        epub_srv: async () => {
+          const loading = this.$toast.loading({ message: '正在生成 EPUB…', forbidClick: true, duration: 0 })
+          try {
+            const resp = await fetch(`${PIXIV_NEXT_URL}/api/pixiv/novel_epub?id=${this.artwork.id}`)
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+            return await resp.blob()
+          } catch (e) {
+            this.$toast('EPUB 生成失败：' + e.message)
+            return null
+          } finally {
+            loading.clear()
+          }
+        },
         print: async () => {
           printNovel(buildMetaHeaderHtml(this.artwork) + getOuterHTML(), fileName)
         },
@@ -659,7 +674,7 @@ export default {
         },
       }
       const blob = await actions[ext]()
-      if (blob) await downloadFile(blob, `${fileName}.${ext}`, { subDir: 'novel' })
+      if (blob) await downloadFile(blob, `${fileName}.${ext === 'epub_srv' ? 'epub' : ext}`, { subDir: 'novel' })
       if (localApi.APP_CONFIG.useLocalAppApi && !this.artwork.is_bookmarked && isAutoBookmarkAfterDownload) {
         this.favLoading = true
         localApi.novelBookmarkAdd(

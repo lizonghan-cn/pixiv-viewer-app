@@ -59,6 +59,7 @@
         v-for="(url, index) in artwork.images"
         :key="index"
         class="image-box"
+        :class="{ zoomed: zoomIndex === index }"
         :style="index == 0 && artworkRatio > 0.6 ? `--ratio:${artworkRatio}` : ''"
       >
         <!-- <van-button
@@ -77,7 +78,7 @@
           :style="isLargeWebp && index==0 ? 'view-transition-name: artwork-cover' : ''"
           class="image"
           nobg
-          @click.native.stop="view(index)"
+          @click.native.stop="onImageTap(index)"
           @contextmenu.native="preventContext"
         />
         <template v-if="showPicTranslateBtn">
@@ -196,6 +197,7 @@ export default {
   data() {
     return {
       isShrink: false,
+      zoomIndex: -1,
       ugoira: null,
       ugoiraPlaying: false,
       curIndex: 0,
@@ -276,6 +278,10 @@ export default {
   },
   watch: {
     artwork(val) {
+      // 换作品时退出放大状态
+      this.zoomIndex = -1
+      this._tapPending = -1
+      clearTimeout(this._tapTimer)
       if (val.images && val.images.length > 0) {
         this.init()
       }
@@ -292,6 +298,27 @@ export default {
     this.resetUgoira()
   },
   methods: {
+    // 单击看大图，双击放大/还原；单击延迟 260ms 以便识别双击
+    onImageTap(index) {
+      if (this.zoomIndex === index) {
+        this.zoomIndex = -1
+        clearTimeout(this._tapTimer)
+        this._tapPending = -1
+        return
+      }
+      if (this._tapPending === index) {
+        clearTimeout(this._tapTimer)
+        this._tapPending = -1
+        this.zoomIndex = index
+        return
+      }
+      this._tapPending = index
+      clearTimeout(this._tapTimer)
+      this._tapTimer = setTimeout(() => {
+        this._tapPending = -1
+        this.view(index)
+      }, 260)
+    },
     getImgUrl(urls) {
       if (this.artwork.type == 'ugoira' && isUgoiraAvifSrc) {
         return ugoiraAvifSrc(this.artwork.id)
@@ -597,6 +624,19 @@ export default {
     &:nth-of-type(n+2) {
       min-height: 600px;
       // max-height: 1000px;
+    }
+
+    // 双击放大：容器可拖动滚动，图片放大到 200%
+    &.zoomed {
+      overflow: auto;
+      max-height: 90vh;
+      -webkit-overflow-scrolling: touch;
+      .image {
+        width: 200% !important;
+        height: auto !important;
+        max-width: none !important;
+        object-fit: contain;
+      }
     }
 
     .image {
