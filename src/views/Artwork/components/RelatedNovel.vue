@@ -51,6 +51,12 @@ export default {
       type: Object,
       required: true,
     },
+    // 阅读模式下相关推荐被塞进一个很矮的滚动面板里，
+    // 靠 IntersectionObserver 永远等不到可见，这里直接强制加载
+    autoLoad: {
+      type: Boolean,
+      default: false,
+    },
   },
   data() {
     return {
@@ -72,7 +78,19 @@ export default {
       manualLoadRelated,
     }
   },
+  watch: {
+    autoLoad(val) {
+      if (val && !this.artList.length) this.init()
+    },
+    'artwork.id'() {
+      if (this.autoLoad) this.init()
+    },
+  },
   mounted() {
+    if (this.autoLoad) {
+      this.init()
+      return
+    }
     if (!manualLoadRelated) this.setObserver()
   },
   methods: {

@@ -25,9 +25,14 @@ export default {
     // 兜底：任何页面跳转都清掉可能残留在 html 上的滚动锁，
     // 否则会出现「能切页但整站滑不动」
     $route() {
+      // 清掉可能残留的滚动锁（html / body / vant 弹层类名）
       if (document.documentElement.style.overflowY === 'hidden') {
         document.documentElement.style.overflowY = ''
       }
+      if (document.body.style.overflow === 'hidden') {
+        document.body.style.overflow = ''
+      }
+      document.body.classList.remove('van-overlay-open', 'van-toast-open', 'van-popup-open')
     },
   },
   computed: {

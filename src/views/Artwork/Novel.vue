@@ -109,7 +109,7 @@
         </keep-alive>
         <van-divider style="margin: 0.7rem 0;" />
         <keep-alive>
-          <RelatedNovel :key="artwork.id" :artwork="artwork" />
+          <RelatedNovel :key="artwork.id" :artwork="artwork" :auto-load="readingMode" />
         </keep-alive>
       </div>
     </div>
