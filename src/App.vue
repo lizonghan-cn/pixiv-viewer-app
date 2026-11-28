@@ -32,6 +32,14 @@ export default {
       if (document.body.style.overflow === 'hidden') {
         document.body.style.overflow = ''
       }
+      // Vant 弹层的 lock-scroll 会给 body 加 touch-action: none，
+      // 弹层没正常关闭就跳走的话会残留，表现为整站划不动
+      if (document.body.style.touchAction === 'none') {
+        document.body.style.touchAction = ''
+      }
+      if (document.documentElement.style.touchAction === 'none') {
+        document.documentElement.style.touchAction = ''
+      }
       document.body.classList.remove('van-overlay-open', 'van-toast-open', 'van-popup-open')
     },
   },

@@ -244,10 +244,14 @@ export default {
     next()
   },
   beforeDestroy() {
-    // 兜底：万一别处锁过整页滚动，离开时解开，避免其它页面滚不动
-    if (document.documentElement.style.overflowY === 'hidden') {
-      document.documentElement.style.overflowY = ''
-    }
+    // 兜底：万一别处锁过滚动（Vant 弹层会给 body 加 touch-action:none），
+    // 离开时解开，避免其它页面划不动
+    const html = document.documentElement
+    const body = document.body
+    if (html.style.overflowY === 'hidden') html.style.overflowY = ''
+    if (body.style.overflow === 'hidden') body.style.overflow = ''
+    if (body.style.touchAction === 'none') body.style.touchAction = ''
+    if (html.style.touchAction === 'none') html.style.touchAction = ''
   },
   data() {
     return {
