@@ -52,8 +52,11 @@ export default {
       if (!this.word || this.loading) return
       this.loading = true
       const params = _.pickBy(this.params, Boolean)
+      // 热门预览接口不支持日期筛选：带了日期条件就直接走普通搜索，
+      // 否则「按日期找」永远只出总榜
+      const hasDateFilter = !!(params.start_date || params.end_date)
       try {
-        if (this.page === 0) {
+        if (!hasDateFilter && this.page === 0) {
           const res = await api.getPopularPreview(this.word, params)
           if (res.status === 0) {
             this.artList = res.data
@@ -67,7 +70,7 @@ export default {
             })
           }
         } else {
-          const nextPage = this.page + 1
+          const nextPage = this.page === 0 ? 1 : this.page + 1
           const res = await api.search(this.word, nextPage, params)
           if (res.status === 0) {
             const seen = new Set(this.artList.map(e => e.id))
