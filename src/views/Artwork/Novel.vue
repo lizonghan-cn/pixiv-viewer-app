@@ -639,15 +639,19 @@ export default {
         },
         // 由服务端生成：带插图、带译文，比本地拼的完整
         epub_srv: async () => {
-          const loading = this.$toast.loading({ message: '正在生成 EPUB…', forbidClick: true, duration: 0 })
+          // 不要 forbidClick：生成本身要几十秒，期间必须能继续点别的东西
+          const loading = this.$toast.loading({ message: '正在生成 EPUB…可继续操作', duration: 0 })
+          const ctrl = new AbortController()
+          const timer = setTimeout(() => ctrl.abort(), 180000)
           try {
-            const resp = await fetch(`${PIXIV_NEXT_URL}/api/pixiv/novel_epub?id=${this.artwork.id}`)
+            const resp = await fetch(`${PIXIV_NEXT_URL}/api/pixiv/novel_epub?id=${this.artwork.id}`, { signal: ctrl.signal })
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
             return await resp.blob()
           } catch (e) {
-            this.$toast('EPUB 生成失败：' + e.message)
+            this.$toast(e.name === 'AbortError' ? 'EPUB 生成超时' : 'EPUB 生成失败：' + e.message)
             return null
           } finally {
+            clearTimeout(timer)
             loading.clear()
           }
         },
