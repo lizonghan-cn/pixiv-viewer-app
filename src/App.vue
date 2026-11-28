@@ -62,6 +62,18 @@ export default {
     fetchNotices()
   },
   async mounted() {
+    // 看门狗：没有任何弹层显示时，若 html/body 上还挂着滚动锁就自动解开。
+    // 原生下载/弹层异常退出会留下 touch-action / overflow，表现为整站划不动。
+    this._lockWatch = setInterval(() => {
+      const hasPopup = document.querySelector('.van-popup--active, .van-overlay, .van-toast--loading')
+      if (hasPopup) return
+      const html = document.documentElement
+      const body = document.body
+      if (body.style.overflow === 'hidden') body.style.overflow = ''
+      if (body.style.touchAction === 'none') body.style.touchAction = ''
+      if (html.style.overflowY === 'hidden') html.style.overflowY = ''
+      if (html.style.touchAction === 'none') html.style.touchAction = ''
+    }, 1500)
     // 冷启动进入详情页时，路由守卫在 mount 之前就跑完了，当时
     // #nav-bar-overlay 还不存在；此处元素已挂载，把挂起的沉浸态补上
     applyImmersive()
