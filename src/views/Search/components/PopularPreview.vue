@@ -39,29 +39,49 @@ export default {
       loading: false,
       error: false,
       finished: false,
+      page: 0,
     }
   },
   created() {
     this.getList()
   },
   methods: {
+    // 首页用「热门预览」（pixiv 只给 30 条），之后接着用普通搜索翻页，
+    // 这样滚动到底还能继续加载，不再被 30 条卡住
     async getList() {
       if (!this.word || this.loading) return
-      this.artList = []
-      this.finished = false
       this.loading = true
-      const res = await api.getPopularPreview(this.word, _.pickBy(this.params, Boolean))
-      if (res.status === 0) {
-        this.artList = res.data
-        this.finished = true
-      } else {
-        this.error = true
-        this.$toast({
-          message: res.msg,
-          icon: require('@/icons/error.svg'),
-        })
+      const params = _.pickBy(this.params, Boolean)
+      try {
+        if (this.page === 0) {
+          const res = await api.getPopularPreview(this.word, params)
+          if (res.status === 0) {
+            this.artList = res.data
+            this.page = 1
+            this.finished = res.data.length === 0
+          } else {
+            this.error = true
+            this.$toast({
+              message: res.msg,
+              icon: require('@/icons/error.svg'),
+            })
+          }
+        } else {
+          const nextPage = this.page + 1
+          const res = await api.search(this.word, nextPage, params)
+          if (res.status === 0) {
+            const seen = new Set(this.artList.map(e => e.id))
+            const fresh = res.data.filter(e => !seen.has(e.id))
+            this.artList = this.artList.concat(fresh)
+            this.page = nextPage
+            if (!res.data.length || !fresh.length) this.finished = true
+          } else {
+            this.error = true
+          }
+        }
+      } finally {
+        this.loading = false
       }
-      this.loading = false
     },
   },
 }

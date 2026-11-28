@@ -46,28 +46,48 @@ export default {
       loading: false,
       error: false,
       finished: false,
+      page: 0,
     }
   },
   created() {
     this.getList()
   },
   methods: {
+    // 首页用热门预览，之后接普通搜索翻页，不再被条数卡住
     async getList() {
-      if (!this.word) return
+      if (!this.word || this.loading) return
       this.loading = true
-      this.artList = []
-      const res = await api.getPopularPreviewNovel(this.word, _.pickBy(this.params, Boolean))
-      if (res.status === 0) {
-        this.artList = res.data
-        this.finished = true
-      } else {
-        this.error = true
-        this.$toast({
-          message: res.msg,
-          icon: require('@/icons/error.svg'),
-        })
+      const params = _.pickBy(this.params, Boolean)
+      try {
+        if (this.page === 0) {
+          const res = await api.getPopularPreviewNovel(this.word, params)
+          if (res.status === 0) {
+            this.artList = res.data
+            this.page = 1
+            this.finished = res.data.length === 0
+          } else {
+            this.error = true
+            this.$toast({
+              message: res.msg,
+              icon: require('@/icons/error.svg'),
+            })
+          }
+        } else {
+          const nextPage = this.page + 1
+          const res = await api.searchNovel(this.word, nextPage, params)
+          if (res.status === 0) {
+            const seen = new Set(this.artList.map(e => e.id))
+            const fresh = res.data.filter(e => !seen.has(e.id))
+            this.artList = this.artList.concat(fresh)
+            this.page = nextPage
+            if (!res.data.length || !fresh.length) this.finished = true
+          } else {
+            this.error = true
+          }
+        }
+      } finally {
+        this.loading = false
       }
-      this.loading = false
     },
     toArtwork(id) {
       this.$router.push({
