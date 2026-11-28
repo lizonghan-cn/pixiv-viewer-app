@@ -639,21 +639,11 @@ export default {
         },
         // 由服务端生成：带插图、带译文，比本地拼的完整
         epub_srv: async () => {
-          // 不要 forbidClick：生成本身要几十秒，期间必须能继续点别的东西
-          const loading = this.$toast.loading({ message: '正在生成 EPUB…可继续操作', duration: 0 })
-          const ctrl = new AbortController()
-          const timer = setTimeout(() => ctrl.abort(), 180000)
-          try {
-            const resp = await fetch(`${PIXIV_NEXT_URL}/api/pixiv/novel_epub?id=${this.artwork.id}`, { signal: ctrl.signal })
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-            return await resp.blob()
-          } catch (e) {
-            this.$toast(e.name === 'AbortError' ? 'EPUB 生成超时' : 'EPUB 生成失败：' + e.message)
-            return null
-          } finally {
-            clearTimeout(timer)
-            loading.clear()
-          }
+          // 交给原生下载队列按 URL 下，不在 WebView 里等 blob：
+          // 服务端生成要几十秒，用 fetch 会把页面一起拖住
+          const url = `${PIXIV_NEXT_URL}/api/pixiv/novel_epub?id=${this.artwork.id}`
+          await downloadFile(url, `${fileName}.epub`, { subDir: 'novel', kind: 'novel', artworkId: this.artwork.id })
+          return null
         },
         print: async () => {
           printNovel(buildMetaHeaderHtml(this.artwork) + getOuterHTML(), fileName)
