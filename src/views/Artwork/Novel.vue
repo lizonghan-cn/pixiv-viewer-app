@@ -244,8 +244,10 @@ export default {
     next()
   },
   beforeDestroy() {
-    // 离开页面时务必解锁整页滚动，否则其它页面会滚不动
-    document.documentElement.style.overflowY = ''
+    // 兜底：万一别处锁过整页滚动，离开时解开，避免其它页面滚不动
+    if (document.documentElement.style.overflowY === 'hidden') {
+      document.documentElement.style.overflowY = ''
+    }
   },
   data() {
     return {
@@ -366,15 +368,9 @@ export default {
     showComments(val) {
       document.documentElement.style.overflowY = val ? 'hidden' : ''
     },
-    readingMode(val) {
-      // 阅读模式下锁住整页滚动，只让正文容器自己滚
-      document.documentElement.style.overflowY = val || this.showComments ? 'hidden' : ''
-    },
   },
   mounted() {
     this.init()
-    // 默认就是阅读模式，初始值不会触发 watch，这里手动锁一次整页滚动
-    if (this.readingMode) document.documentElement.style.overflowY = 'hidden'
   },
   methods: {
     recordScrollPosition() {
