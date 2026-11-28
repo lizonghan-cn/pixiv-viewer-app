@@ -107,12 +107,12 @@
         <keep-alive>
           <AuthorNovelCard v-if="artwork.author" :id="artwork.author.id" :key="artwork.id" />
         </keep-alive>
+        <van-divider style="margin: 0.7rem 0;" />
+        <keep-alive>
+          <RelatedNovel :key="artwork.id" :artwork="artwork" />
+        </keep-alive>
       </div>
     </div>
-    <van-divider style="margin: 0.7rem 0;" />
-    <keep-alive>
-      <RelatedNovel :key="artwork.id" :artwork="artwork" />
-    </keep-alive>
     <van-share-sheet v-model="showShare" :title="$t('artwork.share.title')" :cancel-text="$t('common.cancel')" :options="shareOptions" @select="onShareSel" />
     <NovelTextConfig ref="novelConfigRef" />
     <van-popup
