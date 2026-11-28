@@ -55,9 +55,10 @@
           </div>
         </div>
         <div
-          v-for="(word, index) in searchHistory"
-          :key="index"
-          v-longpress="removeHistoryFn(word)"
+          v-for="word in searchHistory"
+          :key="word"
+          v-longpress="onHistoryLongpress"
+          :data-word="word"
           class="keyword"
           @click="searchTag(word)"
         >
@@ -563,23 +564,23 @@ export default {
     clearHistory() {
       this.setSearchHistory(null)
     },
-    // 长按单条搜索记录可删除
-    removeHistoryFn(word) {
-      return [
-        () => {
-          Dialog.confirm({
-            title: word,
-            message: '删除这条搜索记录？',
-            cancelButtonText: this.$t('common.cancel'),
-            confirmButtonText: this.$t('common.confirm'),
-          })
-            .then(() => {
-              this.$store.commit('removeSearchHistoryItem', word)
-            })
-            .catch(() => {})
-        },
-        { modifiers: { stop: true, prevent: true } },
-      ]
+    // 长按单条搜索记录可删除：从 DOM 现取词，避免闭包拿到旧值
+    onHistoryLongpress(e) {
+      const el = (e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.word !== undefined)
+        ? e.currentTarget
+        : (e.target && e.target.closest('[data-word]'))
+      const word = el && el.dataset ? el.dataset.word : ''
+      if (!word) return
+      Dialog.confirm({
+        title: word,
+        message: '删除这条搜索记录？',
+        cancelButtonText: this.$t('common.cancel'),
+        confirmButtonText: this.$t('common.confirm'),
+      })
+        .then(() => {
+          this.$store.commit('removeSearchHistoryItem', word)
+        })
+        .catch(() => {})
     },
     ...mapActions(['setSearchHistory']),
   },
