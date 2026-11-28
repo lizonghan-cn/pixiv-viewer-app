@@ -1,5 +1,5 @@
 <template>
-  <div class="artwork novel" :class="{ reading: readingMode }">
+  <div class="artwork novel" :class="{ reading: readingMode }" :style="readingBgStyle">
     <TopBar />
     <div v-if="!useNovelWebview" class="more_btn" @click="toggleNovelConfigShow">
       <Icon class="icon" name="novel_setting" />
@@ -251,7 +251,7 @@ export default {
     return {
       loading: false,
       loadSeq: 0,
-      readingMode: false,
+      readingMode: true,
       artwork: {},
       novelText: {},
       novelHtml: '',
@@ -346,6 +346,12 @@ export default {
     isSafari() {
       return store.state.isSafari
     },
+    // 阅读模式铺满屏时，底色跟随「小说文字背景色」设置
+    readingBgStyle() {
+      if (!this.readingMode) return null
+      const bg = novelTextConfig.bg
+      return bg ? { backgroundColor: bg } : null
+    },
   },
   watch: {
     $route() {
@@ -366,6 +372,8 @@ export default {
   },
   mounted() {
     this.init()
+    // 默认就是阅读模式，初始值不会触发 watch，这里手动锁一次整页滚动
+    if (this.readingMode) document.documentElement.style.overflowY = 'hidden'
   },
   methods: {
     recordScrollPosition() {
@@ -1148,12 +1156,14 @@ img[src*="https://api.moedog.org/qr/?url="]
       display block !important
       order 2
       flex 0 0 auto
-      max-height 38vh
+      max-height 24vh
       overflow-y auto
       -webkit-overflow-scrolling touch
       margin 0 !important
-      padding 0 8px calc(86px + env(safe-area-inset-bottom)) !important
+      padding 0 8px calc(10px + env(safe-area-inset-bottom)) !important
       border-top 1px solid #eee
+    .reading_btn
+      bottom calc(24vh + 20px + env(safe-area-inset-bottom))
     ::v-deep .image-box
       display none !important
     ::v-deep .novel_text:not(.vertical)
@@ -1168,6 +1178,13 @@ img[src*="https://api.moedog.org/qr/?url="]
         height 4.5rem !important
       .author-card .artwork-list-wrap .artwork-list .swiper-slide .image-slide
         height 4.2rem !important
+
+  // 深色主题下阅读模式跟随底色，别再糊一层白
+  body.dark .artwork.novel.reading
+    background #16161a
+    color #fff
+    .ia-right
+      border-top-color #333
 
 .series-dl-dialog
   width 9rem
