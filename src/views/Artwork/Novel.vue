@@ -1134,14 +1134,12 @@ img[src*="https://api.moedog.org/qr/?url="]
     cursor pointer
 
   .artwork.novel.reading
-    position fixed
-    top 0
-    left 0
-    right 0
-    bottom 0
-    z-index 60
-    background #fff
+    // 不走 position:fixed（脱离文档流后万一组件没销毁就一直是全屏覆盖层，
+    // 会导致退出后其它页面被盖住、划不动），改成正常流里的整屏高度容器
+    height 100vh
+    max-height 100vh
     overflow hidden
+    box-sizing border-box
     .ia-cont
       display flex !important
       flex-direction column
