@@ -53,39 +53,26 @@ export default {
     this.getList()
   },
   methods: {
-    // 首页用热门预览，之后接普通搜索翻页，不再被条数卡住
+    // 热门预览只这一屏，不往下接普通搜索。
+    // 例外：带日期筛选时改走普通搜索第 1 页（热门接口不认日期）
     async getList() {
       if (!this.word || this.loading) return
       this.loading = true
       const params = _.pickBy(this.params, Boolean)
-      // 热门预览不支持日期筛选，带日期条件时直接走普通搜索
       const hasDateFilter = !!(params.start_date || params.end_date)
       try {
-        if (!hasDateFilter && this.page === 0) {
-          const res = await api.getPopularPreviewNovel(this.word, params)
-          if (res.status === 0) {
-            this.artList = res.data
-            this.page = 1
-            this.finished = res.data.length === 0
-          } else {
-            this.error = true
-            this.$toast({
-              message: res.msg,
-              icon: require('@/icons/error.svg'),
-            })
-          }
+        const res = hasDateFilter
+          ? await api.searchNovel(this.word, 1, params)
+          : await api.getPopularPreviewNovel(this.word, params)
+        if (res.status === 0) {
+          this.artList = res.data
+          this.finished = true
         } else {
-          const nextPage = this.page === 0 ? 1 : this.page + 1
-          const res = await api.searchNovel(this.word, nextPage, params)
-          if (res.status === 0) {
-            const seen = new Set(this.artList.map(e => e.id))
-            const fresh = res.data.filter(e => !seen.has(e.id))
-            this.artList = this.artList.concat(fresh)
-            this.page = nextPage
-            if (!res.data.length || !fresh.length) this.finished = true
-          } else {
-            this.error = true
-          }
+          this.error = true
+          this.$toast({
+            message: res.msg,
+            icon: require('@/icons/error.svg'),
+          })
         }
       } finally {
         this.loading = false

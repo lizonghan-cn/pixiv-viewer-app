@@ -46,41 +46,26 @@ export default {
     this.getList()
   },
   methods: {
-    // 首页用「热门预览」（pixiv 只给 30 条），之后接着用普通搜索翻页，
-    // 这样滚动到底还能继续加载，不再被 30 条卡住
+    // 热门预览就这一屏（pixiv 只给 30 条），不往下接普通搜索。
+    // 例外：带了日期筛选时热门预览接口不认日期，改用普通搜索第 1 页。
     async getList() {
       if (!this.word || this.loading) return
       this.loading = true
       const params = _.pickBy(this.params, Boolean)
-      // 热门预览接口不支持日期筛选：带了日期条件就直接走普通搜索，
-      // 否则「按日期找」永远只出总榜
       const hasDateFilter = !!(params.start_date || params.end_date)
       try {
-        if (!hasDateFilter && this.page === 0) {
-          const res = await api.getPopularPreview(this.word, params)
-          if (res.status === 0) {
-            this.artList = res.data
-            this.page = 1
-            this.finished = res.data.length === 0
-          } else {
-            this.error = true
-            this.$toast({
-              message: res.msg,
-              icon: require('@/icons/error.svg'),
-            })
-          }
+        const res = hasDateFilter
+          ? await api.search(this.word, 1, params)
+          : await api.getPopularPreview(this.word, params)
+        if (res.status === 0) {
+          this.artList = res.data
+          this.finished = true
         } else {
-          const nextPage = this.page === 0 ? 1 : this.page + 1
-          const res = await api.search(this.word, nextPage, params)
-          if (res.status === 0) {
-            const seen = new Set(this.artList.map(e => e.id))
-            const fresh = res.data.filter(e => !seen.has(e.id))
-            this.artList = this.artList.concat(fresh)
-            this.page = nextPage
-            if (!res.data.length || !fresh.length) this.finished = true
-          } else {
-            this.error = true
-          }
+          this.error = true
+          this.$toast({
+            message: res.msg,
+            icon: require('@/icons/error.svg'),
+          })
         }
       } finally {
         this.loading = false
