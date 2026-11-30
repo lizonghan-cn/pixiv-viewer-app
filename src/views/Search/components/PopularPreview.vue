@@ -39,37 +39,29 @@ export default {
       loading: false,
       error: false,
       finished: false,
-      page: 0,
     }
   },
   created() {
     this.getList()
   },
   methods: {
-    // 热门预览就这一屏（pixiv 只给 30 条），不往下接普通搜索。
-    // 例外：带了日期筛选时热门预览接口不认日期，改用普通搜索第 1 页。
     async getList() {
       if (!this.word || this.loading) return
+      this.artList = []
+      this.finished = false
       this.loading = true
-      const params = _.pickBy(this.params, Boolean)
-      const hasDateFilter = !!(params.start_date || params.end_date)
-      try {
-        const res = hasDateFilter
-          ? await api.search(this.word, 1, params)
-          : await api.getPopularPreview(this.word, params)
-        if (res.status === 0) {
-          this.artList = res.data
-          this.finished = true
-        } else {
-          this.error = true
-          this.$toast({
-            message: res.msg,
-            icon: require('@/icons/error.svg'),
-          })
-        }
-      } finally {
-        this.loading = false
+      const res = await api.getPopularPreview(this.word, _.pickBy(this.params, Boolean))
+      if (res.status === 0) {
+        this.artList = res.data
+        this.finished = true
+      } else {
+        this.error = true
+        this.$toast({
+          message: res.msg,
+          icon: require('@/icons/error.svg'),
+        })
       }
+      this.loading = false
     },
   },
 }

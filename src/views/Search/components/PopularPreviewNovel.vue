@@ -46,37 +46,28 @@ export default {
       loading: false,
       error: false,
       finished: false,
-      page: 0,
     }
   },
   created() {
     this.getList()
   },
   methods: {
-    // 热门预览只这一屏，不往下接普通搜索。
-    // 例外：带日期筛选时改走普通搜索第 1 页（热门接口不认日期）
     async getList() {
-      if (!this.word || this.loading) return
+      if (!this.word) return
       this.loading = true
-      const params = _.pickBy(this.params, Boolean)
-      const hasDateFilter = !!(params.start_date || params.end_date)
-      try {
-        const res = hasDateFilter
-          ? await api.searchNovel(this.word, 1, params)
-          : await api.getPopularPreviewNovel(this.word, params)
-        if (res.status === 0) {
-          this.artList = res.data
-          this.finished = true
-        } else {
-          this.error = true
-          this.$toast({
-            message: res.msg,
-            icon: require('@/icons/error.svg'),
-          })
-        }
-      } finally {
-        this.loading = false
+      this.artList = []
+      const res = await api.getPopularPreviewNovel(this.word, _.pickBy(this.params, Boolean))
+      if (res.status === 0) {
+        this.artList = res.data
+        this.finished = true
+      } else {
+        this.error = true
+        this.$toast({
+          message: res.msg,
+          icon: require('@/icons/error.svg'),
+        })
       }
+      this.loading = false
     },
     toArtwork(id) {
       this.$router.push({
