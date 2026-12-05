@@ -644,7 +644,8 @@ export default {
               ...artList,
             ], 'id')
             this.curPage++
-            if (!this.isLoggedIn && this.curPage > 5) this.finished = true
+            // 未登录时的翻页深度限制，对自建代理没意义，放宽到 50 页
+            if (!this.isLoggedIn && this.curPage > 50) this.finished = true
           }
         } else {
           this.finished = true

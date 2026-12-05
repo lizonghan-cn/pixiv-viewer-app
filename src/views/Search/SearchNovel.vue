@@ -509,7 +509,9 @@ export default {
           this.finished = true
         } else {
           this.curPage++
-          if (!this.isLoggedIn && this.curPage > 5) this.finished = true
+          // 未登录时上游会限制翻页深度；我们走自建代理，服务端已经带鉴权，
+          // 这个限制没必要，放宽到 50 页（1500 条）
+          if (!this.isLoggedIn && this.curPage > 50) this.finished = true
         }
       } else {
         this.$toast({
