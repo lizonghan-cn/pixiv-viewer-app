@@ -1,6 +1,6 @@
 {
-  "appId": "org.eu.cocomi.pxvek",
-  "appName": "Pixiv Viewer A",
+  "appId": "org.eu.cocomi.pxvek.cn",
+  "appName": "Pixiv Viewer 中文版",
   "webDir": "dist",
   "android": {
     "appendUserAgent": "PixivViewer/1.37.6",
