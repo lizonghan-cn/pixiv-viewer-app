@@ -134,7 +134,7 @@
         :error.sync="error"
         :immediate-check="false"
         :offset="800"
-        :finished-text="$t('tips.no_more')"
+        :finished-text="hasCursor ? ' ' : $t('tips.no_more')"
         :error-text="$t('tips.net_err')"
         @load="doSearch"
       >
@@ -142,6 +142,9 @@
           <NovelCard v-for="art in artList" :key="art.id" :artwork="art" @click-card="toArtwork($event)" />
         </masonry>
       </van-list>
+      <div v-if="hasCursor" class="next-seg">
+        <van-button type="primary" size="small" :loading="loading" @click="doSearch">下一页（更早的作品）</van-button>
+      </div>
       <TagsNovel v-if="!keywords.trim()" @search="searchTag" />
       <van-loading v-show="keywords.trim() && artList.length == 0 && !finished" class="loading" :size="'50px'" />
       <div class="mask" @click="focus = false"></div>
@@ -183,6 +186,9 @@ export default {
       error: false,
       loading: false,
       finished: false,
+      // 按作品语言搜索时走网页版接口，一次 300 条；cursor 是续搜的日期游标
+      cursor: '',
+      hasCursor: false,
       autoCompleteTagList: [],
       showPopPreview: false,
       usersIriTag: '',
@@ -390,6 +396,8 @@ export default {
       this.artList = []
       this.loading = false
       this.finished = false
+      this.cursor = ''
+      this.hasCursor = false
     },
     handleWordsClick(e) {
       // 处理点击事件
@@ -480,8 +488,15 @@ export default {
         delete params.lang
       }
 
+      // 按作品语言搜索走网页版接口：一次取 300 条，用日期游标往更早的区间续搜
+      const isLangMode = !!params.work_lang
+      if (isLangMode) {
+        params.bulk = 1
+        if (this.cursor) params.cursor = this.cursor
+      }
+
       this.loading = true
-      const res = await api.searchNovel(val, this.curPage, params)
+      const res = await api.searchNovel(val, isLangMode ? 1 : this.curPage, params)
       if (res.status === 0) {
         if (res.rawLen) {
           let artList = res.data
@@ -510,7 +525,11 @@ export default {
           ], 'id')
         }
         this.loading = false
-        if (res.hasNext === false) {
+        if (isLangMode) {
+          this.cursor = res.nextCursor || ''
+          this.hasCursor = !!this.cursor
+          this.finished = true
+        } else if (res.hasNext === false) {
           this.finished = true
         } else {
           this.curPage++
@@ -807,6 +826,17 @@ export default {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+}
+
+.next-seg {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 24px;
+
+  .van-button {
+    border-radius: 18px;
+    padding: 0 22px;
+  }
 }
 
 .result-list {

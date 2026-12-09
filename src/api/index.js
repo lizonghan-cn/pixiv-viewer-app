@@ -1460,11 +1460,13 @@ const api = {
     const cacheKey = `searchList_novel_v2_${word}_${page}_${JSON.stringify(params)}`
     let searchList
     let hasNext
+    let nextCursor = ''
 
     const cached = SessionStorage.get(cacheKey)
     if (cached) {
       searchList = cached.list
       hasNext = cached.hasNext
+      nextCursor = cached.nextCursor || ''
     }
 
     if (!searchList) {
@@ -1477,7 +1479,8 @@ const api = {
       if (res.novels) {
         searchList = res.novels.map(art => parseNovel(art))
         hasNext = Boolean(res.next_url)
-        SessionStorage.set(cacheKey, { list: searchList, hasNext }, 60 * 60 * 1)
+        nextCursor = res.next_cursor || ''
+        SessionStorage.set(cacheKey, { list: searchList, hasNext, nextCursor }, 60 * 60 * 1)
       } else if (res.error) {
         return {
           status: -1,
@@ -1491,7 +1494,7 @@ const api = {
       }
     }
 
-    return { status: 0, data: filterCensoredNovels(searchList), hasNext, rawLen: searchList.length }
+    return { status: 0, data: filterCensoredNovels(searchList), hasNext, rawLen: searchList.length, nextCursor }
   },
 
   async getNovelDetail(id) {
