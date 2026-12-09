@@ -474,6 +474,11 @@ export default {
       if (!this.isAIOn || val.includes(' -AI')) {
         params.search_ai_type = 1 // 不显示AI作品
       }
+      // app-api 不支持按「作品语言」搜索，改走网页版接口的 work_lang
+      if (params.lang) {
+        params.work_lang = params.lang
+        delete params.lang
+      }
 
       this.loading = true
       const res = await api.searchNovel(val, this.curPage, params)
