@@ -82,6 +82,7 @@
           </template>
           <van-dropdown-item
             ref="s_date"
+            :disabled="isWebLangMode"
             :title="searchParams.start_date? searchParams.start_date + '~' + searchParams.end_date : $t('common.date')"
             :lazy-render="false"
             @open="onSelDateOpen"
@@ -113,14 +114,14 @@
             </div>
           </van-dropdown-item>
           <template v-if="!showPopPreview">
-            <van-dropdown-item v-model="searchParams.duration" :options="searchDuration" />
-            <van-dropdown-item v-model="searchParams.search_ai_type" :disabled="!isAIOn" :options="searchAIOptions" />
+            <van-dropdown-item v-model="searchParams.duration" :disabled="isWebLangMode" :options="searchDuration" />
+            <van-dropdown-item v-model="searchParams.search_ai_type" :disabled="!isAIOn || isWebLangMode" :options="searchAIOptions" />
             <van-dropdown-item v-model="searchParams.searchR18Type" :disabled="!isR18On" :options="searchR18Options" />
             <van-dropdown-item v-model="searchParams.lang" :title="searchLangLabel" :options="searchLangOptions" />
-            <van-dropdown-item v-model="searchParams.searchTextLength" :disabled="!!searchParams.searchReadingTime" :options="searchTextLengthOptions" />
-            <van-dropdown-item v-model="searchParams.searchReadingTime" :disabled="!!searchParams.searchTextLength" :options="searchReadingTimeOptions" />
-            <van-dropdown-item v-model="searchParams.genre" :title="searchGeneLabel" :options="searchGeneOptions" />
-            <van-dropdown-item v-model="searchParams.include_potential_violation_works" :options="searchPotentialViolations" />
+            <van-dropdown-item v-model="searchParams.searchTextLength" :disabled="!!searchParams.searchReadingTime || isWebLangMode" :options="searchTextLengthOptions" />
+            <van-dropdown-item v-model="searchParams.searchReadingTime" :disabled="!!searchParams.searchTextLength || isWebLangMode" :options="searchReadingTimeOptions" />
+            <van-dropdown-item v-model="searchParams.genre" :disabled="isWebLangMode" :title="searchGeneLabel" :options="searchGeneOptions" />
+            <van-dropdown-item v-model="searchParams.include_potential_violation_works" :disabled="isWebLangMode" :options="searchPotentialViolations" />
           </template>
         </van-dropdown-menu>
       </div>
@@ -134,7 +135,7 @@
         :error.sync="error"
         :immediate-check="false"
         :offset="800"
-        :finished-text="hasCursor ? ' ' : $t('tips.no_more')"
+        :finished-text="$t('tips.no_more')"
         :error-text="$t('tips.net_err')"
         @load="doSearch"
       >
@@ -142,9 +143,6 @@
           <NovelCard v-for="art in artList" :key="art.id" :artwork="art" @click-card="toArtwork($event)" />
         </masonry>
       </van-list>
-      <div v-if="hasCursor" class="next-seg">
-        <van-button type="primary" size="small" :loading="loading" @click="doSearch">下一页（更早的作品）</van-button>
-      </div>
       <TagsNovel v-if="!keywords.trim()" @search="searchTag" />
       <van-loading v-show="keywords.trim() && artList.length == 0 && !finished" class="loading" :size="'50px'" />
       <div class="mask" @click="focus = false"></div>
@@ -186,9 +184,8 @@ export default {
       error: false,
       loading: false,
       finished: false,
-      // 按作品语言搜索时走网页版接口，一次 300 条；cursor 是续搜的日期游标
+      // 按作品语言搜索时走网页版接口；cursor 是续搜到更早日期区间的游标
       cursor: '',
-      hasCursor: false,
       autoCompleteTagList: [],
       showPopPreview: false,
       usersIriTag: '',
@@ -269,6 +266,10 @@ export default {
   },
   computed: {
     ...mapState(['searchHistory']),
+    // 选了「作品语言」就走网页版接口，下面这些 app 接口专属的筛选不生效
+    isWebLangMode() {
+      return !!this.searchParams.lang
+    },
     isLoggedIn() {
       return store.getters.isLoggedIn
     },
@@ -397,7 +398,6 @@ export default {
       this.loading = false
       this.finished = false
       this.cursor = ''
-      this.hasCursor = false
     },
     handleWordsClick(e) {
       // 处理点击事件
@@ -488,10 +488,13 @@ export default {
         delete params.lang
       }
 
-      // 按作品语言搜索走网页版接口：一次取 300 条，用日期游标往更早的区间续搜
+      // 按作品语言搜索走网页版接口：翻完 10 页（300 条）后用日期游标接着往更早的区间翻
       const isLangMode = !!params.work_lang
       if (isLangMode) {
-        params.bulk = 1
+        // 网页版接口用不到这些筛选，清掉免得进了缓存 key 又不起作用
+        ;['duration', 'search_ai_type', 'searchTextLength', 'searchReadingTime',
+          'genre', 'is_original_only', 'include_potential_violation_works',
+          'start_date', 'end_date'].forEach(k => delete params[k])
         if (this.cursor) params.cursor = this.cursor
       }
 
@@ -525,17 +528,19 @@ export default {
           ], 'id')
         }
         this.loading = false
-        if (isLangMode) {
-          this.cursor = res.nextCursor || ''
-          this.hasCursor = !!this.cursor
-          this.finished = true
-        } else if (res.hasNext === false) {
-          this.finished = true
+        if (res.hasNext === false) {
+          if (isLangMode && res.nextCursor) {
+            // 这一段（最多 10 页 / 300 条）翻完了，换更早的日期区间，从第 1 页继续
+            this.cursor = res.nextCursor
+            this.curPage = 1
+          } else {
+            this.finished = true
+          }
         } else {
           this.curPage++
           // 未登录时上游会限制翻页深度；我们走自建代理，服务端已经带鉴权，
           // 这个限制没必要，放宽到 50 页（1500 条）
-          if (!this.isLoggedIn && this.curPage > 50) this.finished = true
+          if (!isLangMode && !this.isLoggedIn && this.curPage > 50) this.finished = true
         }
       } else {
         this.$toast({
