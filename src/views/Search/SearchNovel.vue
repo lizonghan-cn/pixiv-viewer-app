@@ -146,6 +146,7 @@
       <TagsNovel v-if="!keywords.trim()" @search="searchTag" />
       <van-loading v-show="keywords.trim() && artList.length == 0 && !finished" class="loading" :size="'50px'" />
       <TagSynonymDialog ref="synonym" />
+      <AmbiguousPicker ref="ambiguous" />
       <div class="mask" @click="focus = false"></div>
     </div>
   </div>
@@ -166,6 +167,7 @@ import NovelCard from '@/components/NovelCard.vue'
 import TagsNovel from './components/TagsNovel'
 import PopularPreviewNovel from './components/PopularPreviewNovel.vue'
 import TagSynonymDialog from './components/TagSynonymDialog.vue'
+import AmbiguousPicker from './components/AmbiguousPicker.vue'
 
 export default {
   name: 'Search',
@@ -174,6 +176,7 @@ export default {
     NovelCard,
     PopularPreviewNovel,
     TagSynonymDialog,
+    AmbiguousPicker,
   },
   data() {
     return {
@@ -395,9 +398,16 @@ export default {
     }
   },
   methods: {
-    // 命中同义词组时弹勾选窗；取消或只选一个就按原词搜索
+    // 同名角色先问「哪个作品」；命中同义词组时弹勾选窗
     async applySynonyms(keywords) {
-      const groups = await api.getTagSynonyms(keywords)
+      const res = await api.getTagSynonyms(keywords)
+      const ambiguous = res.ambiguous || []
+      if (ambiguous.length) {
+        const picker = this.$refs.ambiguous
+        const chosen = picker ? await picker.open(ambiguous[0]) : null
+        return chosen || keywords
+      }
+      const groups = res.groups || []
       if (!groups.length) return keywords
       const ref = this.$refs.synonym
       const picked = ref ? await ref.open(keywords, groups) : []

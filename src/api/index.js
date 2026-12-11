@@ -1500,15 +1500,15 @@ const api = {
     return { status: 0, data: filterCensoredNovels(searchList), hasNext, rawLen: searchList.length, nextCursor }
   },
 
-  // 标签同义词：命中的组用于「半自动展开」，一次会话内缓存
+  // 标签同义词：命中的组用于「半自动展开」，同名角色返回可选作品，一次会话内缓存
   async getTagSynonyms(word) {
     const key = String(word || '').trim()
-    if (!key) return []
+    if (!key) return { groups: [], ambiguous: [] }
     if (!synonymCache.has(key)) {
       const p = fetch(`${PIXIV_NEXT_URL}/api/tags/synonyms?q=${encodeURIComponent(key)}`, { headers: UA_Header })
         .then(r => (r.ok ? r.json() : null))
-        .then(d => (d && d.groups) || [])
-        .catch(() => [])
+        .then(d => ({ groups: (d && d.groups) || [], ambiguous: (d && d.ambiguous) || [] }))
+        .catch(() => ({ groups: [], ambiguous: [] }))
       synonymCache.set(key, p)
     }
     return synonymCache.get(key)
