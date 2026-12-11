@@ -145,6 +145,7 @@
       </van-list>
       <TagsNovel v-if="!keywords.trim()" @search="searchTag" />
       <van-loading v-show="keywords.trim() && artList.length == 0 && !finished" class="loading" :size="'50px'" />
+      <TagSynonymDialog ref="synonym" />
       <div class="mask" @click="focus = false"></div>
     </div>
   </div>
@@ -164,6 +165,7 @@ import { searchOtherOptions } from './searchOptions'
 import NovelCard from '@/components/NovelCard.vue'
 import TagsNovel from './components/TagsNovel'
 import PopularPreviewNovel from './components/PopularPreviewNovel.vue'
+import TagSynonymDialog from './components/TagSynonymDialog.vue'
 
 export default {
   name: 'Search',
@@ -171,6 +173,7 @@ export default {
     TagsNovel,
     NovelCard,
     PopularPreviewNovel,
+    TagSynonymDialog,
   },
   data() {
     return {
@@ -392,6 +395,15 @@ export default {
     }
   },
   methods: {
+    // 命中同义词组时弹勾选窗；取消或只选一个就按原词搜索
+    async applySynonyms(keywords) {
+      const groups = await api.getTagSynonyms(keywords)
+      if (!groups.length) return keywords
+      const ref = this.$refs.synonym
+      const picked = ref ? await ref.open(keywords, groups) : []
+      if (picked && picked.length > 1) return picked.join(' OR ')
+      return keywords
+    },
     reset() {
       this.curPage = 1
       this.artList = []
@@ -416,8 +428,9 @@ export default {
     onSelDateOpen() {
       this.$refs.selDate.scrollToDate(this.searchDateVals[0] || this.maxDate)
     },
-    search(keywords) {
+    async search(keywords) {
       keywords = keywords.trim()
+      keywords = await this.applySynonyms(keywords)
       console.log('search keywords: ', keywords)
 
       const param = this.$route.params.keyword?.trim() || ''

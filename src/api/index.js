@@ -24,6 +24,9 @@ const isSupportWebP = (() => {
   }
 })()
 
+// 同义词查询缓存（关键词 -> Promise<groups>）
+const synonymCache = new Map()
+
 export const imgProxy = url => {
   let result = url.replace(/i\.pximg\.net/g, PXIMG_PROXY_BASE)
   if (url.startsWith('/-/')) {
@@ -1495,6 +1498,20 @@ const api = {
     }
 
     return { status: 0, data: filterCensoredNovels(searchList), hasNext, rawLen: searchList.length, nextCursor }
+  },
+
+  // 标签同义词：命中的组用于「半自动展开」，一次会话内缓存
+  async getTagSynonyms(word) {
+    const key = String(word || '').trim()
+    if (!key) return []
+    if (!synonymCache.has(key)) {
+      const p = fetch(`${PIXIV_NEXT_URL}/api/tags/synonyms?q=${encodeURIComponent(key)}`, { headers: UA_Header })
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => (d && d.groups) || [])
+        .catch(() => [])
+      synonymCache.set(key, p)
+    }
+    return synonymCache.get(key)
   },
 
   async getNovelDetail(id) {
