@@ -254,6 +254,7 @@
         <van-loading v-show="loading" class="loading" size="60px" />
       </div>
     </div>
+    <AuthorDownloadPicker ref="dlPicker" />
   </div>
 </template>
 
@@ -277,6 +278,7 @@ import AuthorNovels from './components/AuthorNovels.vue'
 import FavoriteNovels from './components/FavoriteNovels.vue'
 import AuthorCollections from './components/AuthorCollections.vue'
 import AuthorTwitterMedia from './components/AuthorTwitterMedia.vue'
+import AuthorDownloadPicker from './components/AuthorDownloadPicker.vue'
 
 const { isDefFollowPrivate, isLongpressPrivateFollow } = store.state.appSetting
 
@@ -300,6 +302,7 @@ export default {
     AuthorNovelSeries,
     AuthorCollections,
     AuthorTwitterMedia,
+    AuthorDownloadPicker,
   },
   beforeRouteEnter(to, from, next) {
     dealStatusBarOnEnter()
@@ -370,19 +373,10 @@ export default {
     this.init()
   },
   methods: {
-    // 下载该作者的全部插画：拉完整个作品列表后，逐张加入下载队列
+    // 下载该作者的插画：拉完列表后弹出选择面板，勾选要下的作品
     async downloadAllWorks() {
       const id = this.userInfo.id
       if (!id) return
-      const res = await Dialog.confirm({
-        title: '下载全部作品',
-        message: `将下载「${this.userInfo.name}」的全部插画。作品多的话会占用不少空间，确定吗？`,
-        closeOnPopstate: true,
-        lockScroll: false,
-        cancelButtonText: this.$t('common.cancel'),
-        confirmButtonText: this.$t('common.confirm'),
-      }).catch(() => 'cancel')
-      if (res !== 'confirm') return
 
       const loading = this.$toast.loading({ message: '正在获取作品列表…', forbidClick: true })
       let list = []
@@ -402,10 +396,15 @@ export default {
         return
       }
 
+      // 让用户勾选要下哪些
+      const picker = this.$refs.dlPicker
+      const picked = picker ? await picker.open(list, this.userInfo.name) : list
+      if (!picked || !picked.length) return
+
       const subDir = store.state.appSetting.dlSubDirByAuthor ? this.userInfo.name : undefined
       let queued = 0
       let skipped = 0
-      for (const art of list) {
+      for (const art of picked) {
         // 动图走的是另一套打包流程，这里先跳过
         if (art.type === 'ugoira') {
           skipped++
