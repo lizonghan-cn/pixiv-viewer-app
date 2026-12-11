@@ -143,10 +143,10 @@ export default {
   border-bottom 1px solid rgba(127,127,127,.12)
 
 .dlp-thumb
-  width 52px
-  height 52px
+  width 84px
+  height 84px
   flex-shrink 0
-  border-radius 6px
+  border-radius 8px
   overflow hidden
   background rgba(127,127,127,.12)
 
