@@ -44,8 +44,8 @@
             <div class="share_btn" @click="share">
               <Icon class="icon" name="share" />
             </div>
-            <div class="share_btn" title="下载该作者的全部插画" @click="downloadAllWorks">
-              <van-icon name="down" size="18" />
+            <div class="dl_all_btn" title="下载该作者的插画" @click="downloadAllWorks">
+              <van-icon name="down" size="20" />
             </div>
             <div class="user_id_sns">
               <ul class="site-list">
@@ -871,6 +871,15 @@ export default {
   margin 20px 0
   ::v-deep .van-button
     width 100px
+
+.dl_all_btn
+  position: fixed;
+  top: 0.99rem;
+  right 2.1rem;
+  z-index: 99;
+  cursor pointer;
+  color #fafafa;
+  filter: drop-shadow(0.02667rem 0.05333rem 0.05333rem rgba(0, 0, 0, 0.35));
 
 .share_btn
   position: fixed;
