@@ -44,6 +44,9 @@
             <div class="share_btn" @click="share">
               <Icon class="icon" name="share" />
             </div>
+            <div class="share_btn" title="下载该作者的全部插画" @click="downloadAllWorks">
+              <van-icon name="down" size="18" />
+            </div>
             <div class="user_id_sns">
               <ul class="site-list">
                 <li class="site user_account">
@@ -262,7 +265,8 @@ import api, { localApi } from '@/api'
 import platform from '@/platform'
 import store from '@/store'
 import { getCache, setCache } from '@/utils/storage/siteCache'
-import { copyText, dealStatusBarOnLeave, dealStatusBarOnEnter } from '@/utils'
+import { copyText, dealStatusBarOnLeave, dealStatusBarOnEnter, downloadFile } from '@/utils'
+import { getArtworkFileName } from '@/store/actions/filename'
 import TopBar from '@/components/TopBar'
 import AuthorIllusts from './components/AuthorIllusts'
 import AuthorIllustSeries from './components/AuthorIllustSeries'
@@ -366,6 +370,61 @@ export default {
     this.init()
   },
   methods: {
+    // 下载该作者的全部插画：拉完整个作品列表后，逐张加入下载队列
+    async downloadAllWorks() {
+      const id = this.userInfo.id
+      if (!id) return
+      const res = await Dialog.confirm({
+        title: '下载全部作品',
+        message: `将下载「${this.userInfo.name}」的全部插画。作品多的话会占用不少空间，确定吗？`,
+        closeOnPopstate: true,
+        lockScroll: false,
+        cancelButtonText: this.$t('common.cancel'),
+        confirmButtonText: this.$t('common.confirm'),
+      }).catch(() => 'cancel')
+      if (res !== 'confirm') return
+
+      const loading = this.$toast.loading({ message: '正在获取作品列表…', forbidClick: true })
+      let list = []
+      try {
+        for (let p = 1; p <= 40; p++) {
+          const r = await api.getMemberArtwork(id, p)
+          if (r.status !== 0 || !r.data || !r.data.length) break
+          list = list.concat(r.data)
+          if (!r.hasNext) break
+        }
+      } catch (e) {
+        console.warn('fetch author works failed:', e)
+      }
+      loading.clear()
+      if (!list.length) {
+        this.$toast('没有取到作品')
+        return
+      }
+
+      const subDir = store.state.appSetting.dlSubDirByAuthor ? this.userInfo.name : undefined
+      let queued = 0
+      let skipped = 0
+      for (const art of list) {
+        // 动图走的是另一套打包流程，这里先跳过
+        if (art.type === 'ugoira') {
+          skipped++
+          continue
+        }
+        for (let i = 0; i < art.images.length; i++) {
+          const img = art.images[i]
+          const src = img.o || img.l || img.m
+          if (!src) continue
+          const ext = (src.split('.').pop() || 'jpg').split('?')[0]
+          const fileName = `${getArtworkFileName(art, i)}.${ext}`
+          downloadFile(src, fileName, { subDir, kind: 'illust', artworkId: art.id })
+          queued++
+        }
+      }
+      this.$toast(
+        `已加入下载队列：${queued} 张${skipped ? `，跳过动图 ${skipped} 个` : ''}`
+      )
+    },
     init() {
       this.loading = true
       const id = +this.$route.params.id
