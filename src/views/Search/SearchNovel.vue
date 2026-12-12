@@ -33,6 +33,12 @@
     <div v-if="focus" class="search-dropdown">
       <div v-if="keywords.trim()" class="pid-n-uid">
         <div class="keyword" @click="onSearch">{{ $t('search.seach_tag') }} {{ keywords.trim() }} </div>
+        <div v-if="synAmbiguous.length" class="keyword syn-hint" @click="openAmbiguousHint">
+          同名角色：选择是哪个「{{ keywords.trim() }}」
+        </div>
+        <div v-else-if="synHint.length" class="keyword syn-hint" @click="openSynonymHint">
+          同义词：{{ synHintText }}
+        </div>
         <template v-if="showR18OrSafeQuickTag">
           <div class="keyword" @click="onSearch('R18')">{{ $t('pL1gF_vTo1c_iF5GpBIDA') }} {{ keywords.trim() }} </div>
           <div class="keyword" @click="onSearch('safe')">{{ $t('IxG-Y2odr_0OKUJbaqV0-') }} {{ keywords.trim() }} </div>
@@ -185,6 +191,9 @@ export default {
       keywordsList: [], // 关键词搜索框分词列表（空格分割）
       lastWord: '', // 正在输入的关键词
       focus: false, // 编辑框是否获取焦点
+      synHint: [], // 当前关键词命中的同义词组
+      synAmbiguous: [], // 当前关键词是同名角色时的可选作品
+      skipSynonymOnce: false, // 从同义词面板直接发起搜索时，跳过一次自动弹窗
       curPage: 1,
       artList: [], // 作品列表
       error: false,
@@ -272,6 +281,12 @@ export default {
   },
   computed: {
     ...mapState(['searchHistory']),
+    synHintText() {
+      const g = this.synHint[0]
+      if (!g) return ''
+      const tags = (g.tags || []).slice(0, 4)
+      return tags.join(' / ') + (g.tags.length > 4 ? ' …' : '')
+    },
     // 选了「作品语言」就走网页版接口，下面这些 app 接口专属的筛选不生效
     isWebLangMode() {
       return !!this.searchParams.lang
@@ -356,6 +371,7 @@ export default {
       }
     },
     keywords() {
+      this.refreshSynonymHint()
       console.log('watch keywords: ', this.keywords)
       // 当关键词内容发生变化
       const keywordsList = this.keywords
@@ -398,8 +414,48 @@ export default {
     }
   },
   methods: {
+    // 输入停顿后查一次同义词，用于在搜索建议里显示入口
+    refreshSynonymHint: _.debounce(async function () {
+      const kw = this.keywords.trim()
+      if (!kw) {
+        this.synHint = []
+        this.synAmbiguous = []
+        return
+      }
+      const res = await api.getTagSynonyms(kw)
+      if (this.keywords.trim() !== kw) return
+      this.synHint = res.groups || []
+      this.synAmbiguous = res.ambiguous || []
+    }, 350),
+    // 点搜索建议里的「同义词」，先勾选再搜索
+    async openSynonymHint() {
+      const kw = this.keywords.trim()
+      const groups = this.synHint
+      if (!groups.length) return
+      const ref = this.$refs.synonym
+      const picked = ref ? await ref.open(kw, groups) : []
+      this.synHint = []
+      if (!picked || picked.length <= 1) return
+      this.skipSynonymOnce = true
+      this.search(picked.join(' OR '))
+    },
+    // 点「同名角色」，先选作品再搜索
+    async openAmbiguousHint() {
+      const entry = this.synAmbiguous[0]
+      if (!entry) return
+      const picker = this.$refs.ambiguous
+      const chosen = picker ? await picker.open(entry) : null
+      this.synAmbiguous = []
+      if (!chosen) return
+      this.skipSynonymOnce = true
+      this.search(chosen)
+    },
     // 同名角色先问「哪个作品」；命中同义词组时弹勾选窗
     async applySynonyms(keywords) {
+      if (this.skipSynonymOnce) {
+        this.skipSynonymOnce = false
+        return keywords
+      }
       const res = await api.getTagSynonyms(keywords)
       const ambiguous = res.ambiguous || []
       if (ambiguous.length) {
@@ -980,5 +1036,8 @@ export default {
       float none !important
       width fit-content
       margin: 0px 12px 12px 0
+    .keyword.syn-hint
+      color #4E4F97
+      font-weight 600
 
 </style>
