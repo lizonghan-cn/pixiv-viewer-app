@@ -1432,6 +1432,7 @@ const api = {
   async search(word, page = 1, params = {}) {
     const cacheKey = `searchList_${word}_${page}_${JSON.stringify(params)}`
     let searchList = SessionStorage.get(cacheKey)
+    let synWord = ''
 
     if (!searchList) {
       const res = await get('/search', {
@@ -1443,6 +1444,7 @@ const api = {
 
       if (res.illusts) {
         searchList = res.illusts.map(art => parseIllust(art))
+        synWord = res.syn_word || ''
         SessionStorage.set(cacheKey, searchList, 60 * 60 * 1)
       } else if (res.error) {
         return {
@@ -1457,7 +1459,7 @@ const api = {
       }
     }
 
-    return { status: 0, data: filterCensoredIllusts(searchList), rawLen: searchList.length }
+    return { status: 0, data: filterCensoredIllusts(searchList), rawLen: searchList.length, synWord }
   },
 
   async searchNovel(word, page = 1, params = {}) {

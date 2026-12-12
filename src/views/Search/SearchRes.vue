@@ -146,6 +146,9 @@
           <van-tab :title="$t('common.user')" :to="searchUser('isLink')" />
           <van-tab :title="$t('dZ93cWZJ03hu5emsVwgjA')" :to="searchCollectionTag('isLink')" />
         </van-tabs>
+        <div v-if="synNote" class="syn-note" @click="synNote = ''">
+          已按同义词补搜：{{ synNote }}（点击关闭）
+        </div>
         <TagStorySlides v-if="$route.query.tss" :tag="keywords.trim()" />
         <div v-if="$route.query.tss" class="tag-story-divider"></div>
         <ImageList
@@ -243,6 +246,7 @@ export default {
       synHint: [], // 当前关键词命中的同义词组
       synAmbiguous: [], // 当前关键词是同名角色时的可选作品
       skipSynonymOnce: false, // 从同义词面板直接发起搜索时，跳过一次自动弹窗
+      synNote: '', // 服务端按同义词表补搜时，展开后的搜索词
       curPage: 1,
       artList: [], // 作品列表
       error: false,
@@ -564,6 +568,7 @@ export default {
       this.artList = []
       this.loading = false
       this.finished = false
+      this.synNote = ''
     },
     handleWordsClick(e) {
       // 处理点击事件
@@ -681,6 +686,7 @@ export default {
       this.loading = true
       const res = await api.search(val, this.curPage, params)
       if (res.status === 0) {
+        if (res.synWord) this.synNote = res.synWord
         if (res.rawLen) {
           let artList = res.data
 
@@ -1060,6 +1066,17 @@ export default {
     height: 1px;
     margin: 0.5rem auto;
     background: #ccc;
+  }
+
+  .syn-note {
+    margin: 0.2rem 0.5rem 0.4rem;
+    padding: 0.16rem 0.24rem;
+    border-radius: 0.16rem;
+    background: #fff7e6;
+    color: #a06000;
+    font-size: 0.36rem;
+    line-height: 1.5;
+    word-break: break-all;
   }
 
   .list-wrap {
