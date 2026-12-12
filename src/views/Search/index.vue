@@ -256,22 +256,8 @@ export default {
         this.search(keywords)
       }
     },
-    async search(keywords, isQueryTagStory = false) {
+    search(keywords, isQueryTagStory = false) {
       keywords = keywords.trim()
-      // 命中同义词组时先让用户勾选；同名角色先选作品
-      if (!isQueryTagStory && !this.skipSynonymOnce) {
-        const res = await api.getTagSynonyms(keywords)
-        if (res.ambiguous && res.ambiguous.length) {
-          const picker = this.$refs.ambiguous
-          const chosen = picker ? await picker.open(res.ambiguous[0]) : null
-          if (!chosen) return
-          keywords = chosen
-        } else if (res.groups && res.groups.length) {
-          const ref = this.$refs.synonym
-          const picked = ref ? await ref.open(keywords, res.groups) : []
-          if (picked && picked.length > 1) keywords = picked.join(' OR ')
-        }
-      }
       this.skipSynonymOnce = false
       this.reset()
       console.log('search keywords: ', keywords)
@@ -689,9 +675,6 @@ export default {
       width fit-content
       margin: 0px 12px 12px 0
       font-size: 0.36rem
-    .keyword.syn-hint
-      font-weight 600
-      text-decoration underline
       @media screen and (max-width: 600px)
         display: flex
         justify-content: center
@@ -701,5 +684,8 @@ export default {
         height: 0.65rem;
         margin-right: 0;
         font-size: 0.4rem
+    .keyword.syn-hint
+      font-weight 600
+      text-decoration underline
 
 </style>

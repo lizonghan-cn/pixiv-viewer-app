@@ -1437,6 +1437,7 @@ const api = {
       const res = await get('/search', {
         word,
         page,
+        syn: 1, // 结果太少时由服务端按同义词表自动补搜
         ...params,
       })
 
