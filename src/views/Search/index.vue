@@ -26,6 +26,12 @@
     <div v-if="focus" class="search-dropdown">
       <div v-if="keywords.trim()" class="pid-n-uid">
         <div class="keyword" @click="onSearch">{{ $t('search.seach_tag') }} {{ keywords }} </div>
+        <div v-if="synAmbiguous.length" class="keyword syn-hint" @click="openAmbiguousHint">
+          【同名角色】选择「{{ keywords.trim() }}」
+        </div>
+        <div v-else-if="synHint.length" class="keyword syn-hint" @click="openSynonymHint">
+          【同义词】{{ synHintText }}
+        </div>
         <template v-if="isR18On && !pidOrUidList.length">
           <div class="keyword" @click="onSearch('R18')">{{ $t('pL1gF_vTo1c_iF5GpBIDA') }} {{ keywords }} </div>
           <div class="keyword" @click="onSearch('safe')">{{ $t('IxG-Y2odr_0OKUJbaqV0-') }} {{ keywords }} </div>
@@ -100,6 +106,8 @@
         />
       </div>
     </van-dialog>
+    <TagSynonymDialog ref="synonym" />
+    <AmbiguousPicker ref="ambiguous" />
   </div>
 </template>
 
@@ -113,12 +121,16 @@ import api from '@/api'
 import store from '@/store'
 import Tags from './components/Tags'
 import ImageSearch from './components/ImageSearch'
+import TagSynonymDialog from './components/TagSynonymDialog.vue'
+import AmbiguousPicker from './components/AmbiguousPicker.vue'
 
 export default {
   name: 'Search',
   components: {
     Tags,
     ImageSearch,
+    TagSynonymDialog,
+    AmbiguousPicker,
   },
   data() {
     return {
@@ -126,6 +138,9 @@ export default {
       keywordsList: [], // 关键词搜索框分词列表（空格分割）
       lastWord: '', // 正在输入的关键词
       focus: false, // 编辑框是否获取焦点
+      synHint: [], // 当前关键词命中的同义词组
+      synAmbiguous: [], // 当前关键词是同名角色时的可选作品
+      skipSynonymOnce: false, // 从同义词面板直接发起搜索时，跳过一次自动弹窗
       showNumberDialog: false,
       pendingNumber: '',
       numberDialogActions: [
@@ -150,9 +165,16 @@ export default {
     isR18On() {
       return store.getters.isR18On
     },
+    synHintText() {
+      const g = this.synHint[0]
+      if (!g) return ''
+      const tags = (g.tags || []).slice(0, 4)
+      return tags.join(' / ') + (g.tags.length > 4 ? ' …' : '')
+    },
   },
   watch: {
     keywords() {
+      this.refreshSynonymHint()
       console.log('watch keywords: ', this.keywords)
       // 当关键词内容发生变化
       const keywordsList = this.keywords
@@ -179,6 +201,42 @@ export default {
     },
   },
   methods: {
+    // 输入停顿后查一次同义词，用于在搜索建议里显示入口
+    refreshSynonymHint: _.debounce(async function () {
+      const kw = this.keywords.trim()
+      if (!kw) {
+        this.synHint = []
+        this.synAmbiguous = []
+        return
+      }
+      const res = await api.getTagSynonyms(kw)
+      if (this.keywords.trim() !== kw) return
+      this.synHint = res.groups || []
+      this.synAmbiguous = res.ambiguous || []
+    }, 350),
+    // 点搜索建议里的「同义词」，先勾选再搜索
+    async openSynonymHint() {
+      const kw = this.keywords.trim()
+      const groups = this.synHint
+      if (!groups.length) return
+      const ref = this.$refs.synonym
+      const picked = ref ? await ref.open(kw, groups) : []
+      this.synHint = []
+      if (!picked || picked.length <= 1) return
+      this.skipSynonymOnce = true
+      this.search(picked.join(' OR '))
+    },
+    // 点「同名角色」，先选作品再搜索
+    async openAmbiguousHint() {
+      const entry = this.synAmbiguous[0]
+      if (!entry) return
+      const picker = this.$refs.ambiguous
+      const chosen = picker ? await picker.open(entry) : null
+      this.synAmbiguous = []
+      if (!chosen) return
+      this.skipSynonymOnce = true
+      this.search(chosen)
+    },
     reset() {
       this.focus = false
       this.keywords = ''
@@ -199,8 +257,23 @@ export default {
       }
     },
     async search(keywords, isQueryTagStory = false) {
-      this.reset()
       keywords = keywords.trim()
+      // 命中同义词组时先让用户勾选；同名角色先选作品
+      if (!isQueryTagStory && !this.skipSynonymOnce) {
+        const res = await api.getTagSynonyms(keywords)
+        if (res.ambiguous && res.ambiguous.length) {
+          const picker = this.$refs.ambiguous
+          const chosen = picker ? await picker.open(res.ambiguous[0]) : null
+          if (!chosen) return
+          keywords = chosen
+        } else if (res.groups && res.groups.length) {
+          const ref = this.$refs.synonym
+          const picked = ref ? await ref.open(keywords, res.groups) : []
+          if (picked && picked.length > 1) keywords = picked.join(' OR ')
+        }
+      }
+      this.skipSynonymOnce = false
+      this.reset()
       console.log('search keywords: ', keywords)
       this.$router.push({
         path: `/search/${encodeURIComponent(keywords)}`,
@@ -616,6 +689,9 @@ export default {
       width fit-content
       margin: 0px 12px 12px 0
       font-size: 0.36rem
+    .keyword.syn-hint
+      font-weight 600
+      text-decoration underline
       @media screen and (max-width: 600px)
         display: flex
         justify-content: center
