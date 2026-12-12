@@ -34,10 +34,10 @@
       <div v-if="keywords.trim()" class="pid-n-uid">
         <div class="keyword" @click="onSearch">{{ $t('search.seach_tag') }} {{ keywords.trim() }} </div>
         <div v-if="synAmbiguous.length" class="keyword syn-hint" @click="openAmbiguousHint">
-          同名角色：选择是哪个「{{ keywords.trim() }}」
+          【同名角色】选择「{{ keywords.trim() }}」
         </div>
         <div v-else-if="synHint.length" class="keyword syn-hint" @click="openSynonymHint">
-          同义词：{{ synHintText }}
+          【同义词】{{ synHintText }}
         </div>
         <template v-if="showR18OrSafeQuickTag">
           <div class="keyword" @click="onSearch('R18')">{{ $t('pL1gF_vTo1c_iF5GpBIDA') }} {{ keywords.trim() }} </div>
@@ -1037,7 +1037,7 @@ export default {
       width fit-content
       margin: 0px 12px 12px 0
     .keyword.syn-hint
-      color #4E4F97
       font-weight 600
+      text-decoration underline
 
 </style>
