@@ -36,9 +36,6 @@
         <div v-if="synAmbiguous.length" class="keyword syn-hint" @click="openAmbiguousHint">
           【同名角色】选择「{{ keywords.trim() }}」
         </div>
-        <div v-else-if="synHint.length" class="keyword syn-hint" @click="openSynonymHint">
-          【同义词】{{ synHintText }}
-        </div>
         <template v-if="showR18OrSafeQuickTag">
           <div class="keyword" @click="onSearch('R18')">{{ $t('pL1gF_vTo1c_iF5GpBIDA') }} {{ keywords.trim() }} </div>
           <div class="keyword" @click="onSearch('safe')">{{ $t('IxG-Y2odr_0OKUJbaqV0-') }} {{ keywords.trim() }} </div>
@@ -46,6 +43,20 @@
         <template v-for="n in pidOrUidList">
           <div :key="'n_' + n" class="keyword" @click="toArtwork(n)">→ {{ $t('common.novel') }} ID: {{ n }} </div>
         </template>
+      </div>
+      <div v-if="synHint.length" class="syn-inline">
+        <div class="syn-inline-title">
+          同义词
+          <span class="syn-inline-tip">勾选要一起搜的写法</span>
+        </div>
+        <div class="syn-inline-list">
+          <van-checkbox v-for="t in synTagList" :key="t" v-model="synChecked[t]" shape="square" class="syn-inline-item">{{ t }}</van-checkbox>
+        </div>
+        <div class="syn-inline-actions">
+          <van-button size="small" type="primary" :disabled="!synSelectedCount" @click="applySynSearch">
+            用勾选的词搜索（{{ synSelectedCount }}）
+          </van-button>
+        </div>
       </div>
       <div v-if="keywords.trim() && autoCompleteTagList.length" class="search-history">
         <div class="title-bar">{{ $t('search.autocomplete') }}</div>
@@ -151,10 +162,10 @@
       </van-list>
       <TagsNovel v-if="!keywords.trim()" @search="searchTag" />
       <van-loading v-show="keywords.trim() && artList.length == 0 && !finished" class="loading" :size="'50px'" />
-      <TagSynonymDialog ref="synonym" />
-      <AmbiguousPicker ref="ambiguous" />
       <div class="mask" @click="focus = false"></div>
     </div>
+    <TagSynonymDialog ref="synonym" />
+    <AmbiguousPicker ref="ambiguous" />
   </div>
 </template>
 
@@ -193,6 +204,7 @@ export default {
       focus: false, // 编辑框是否获取焦点
       synHint: [], // 当前关键词命中的同义词组
       synAmbiguous: [], // 当前关键词是同名角色时的可选作品
+      synChecked: {}, // 同义词内联面板里各标签的勾选状态
       skipSynonymOnce: false, // 从同义词面板直接发起搜索时，跳过一次自动弹窗
       curPage: 1,
       artList: [], // 作品列表
@@ -287,6 +299,22 @@ export default {
       const tags = (g.tags || []).slice(0, 4)
       return tags.join(' / ') + (g.tags.length > 4 ? ' …' : '')
     },
+    synTagList() {
+      const seen = new Set()
+      const out = []
+      ;(this.synHint || []).forEach(g => {
+        ;(g.tags || []).forEach(t => {
+          if (!seen.has(t)) {
+            seen.add(t)
+            out.push(t)
+          }
+        })
+      })
+      return out
+    },
+    synSelectedCount() {
+      return this.synTagList.filter(t => this.synChecked[t]).length
+    },
     // 选了「作品语言」就走网页版接口，下面这些 app 接口专属的筛选不生效
     isWebLangMode() {
       return !!this.searchParams.lang
@@ -318,6 +346,9 @@ export default {
     },
   },
   watch: {
+    synHint(val) {
+      this.initSynChecked(val)
+    },
     usersIriTag(val) {
       // window.umami?.track('search_novel_usersIriTag', { val })
       this.reset()
@@ -427,6 +458,33 @@ export default {
       this.synHint = res.groups || []
       this.synAmbiguous = res.ambiguous || []
     }, 350),
+    // 同义词内联面板：按默认规则初始化勾选（角色/作品组全选；题材组或命中多组时只勾用户输入的词）
+    initSynChecked(groups) {
+      const list = groups || []
+      const checked = {}
+      const multi = list.length > 1
+      const kw = this.keywords.trim().toLowerCase()
+      list.forEach(g => {
+        ;(g.tags || []).forEach(t => {
+          checked[t] = g.defaultAll && !multi ? true : String(t).toLowerCase() === kw
+        })
+      })
+      if (!Object.values(checked).some(Boolean)) {
+        const first = this.synTagList[0]
+        if (first) checked[first] = true
+      }
+      this.synChecked = checked
+    },
+    // 内联面板：「用勾选的词搜索」→ 拼 A OR B OR C 搜索
+    applySynSearch() {
+      const picked = this.synTagList.filter(t => this.synChecked[t])
+      if (!picked.length) return
+      const q = picked.length > 1 ? picked.join(' OR ') : picked[0]
+      this.focus = false
+      this.synHint = []
+      this.skipSynonymOnce = true
+      this.search(q)
+    },
     // 点搜索建议里的「同义词」，先勾选再搜索
     async openSynonymHint() {
       const kw = this.keywords.trim()
@@ -1030,7 +1088,37 @@ export default {
   left 0
   z-index: 14;
   width 100%
+  max-height: calc(100vh - 120px - var(--status-bar-height));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: #fff
+  .syn-inline
+    margin 0 20px 10px
+    padding 10px 12px
+    border-radius 12px
+    background #f7f8fa
+  .syn-inline-title
+    display flex
+    align-items center
+    gap 8px
+    margin-bottom 8px
+    font-size 0.3rem
+    font-weight 600
+    color #333
+  .syn-inline-tip
+    font-size 0.24rem
+    font-weight 400
+    color #969799
+  .syn-inline-list
+    display flex
+    flex-wrap wrap
+    gap 4px 12px
+  .syn-inline-item
+    font-size 0.28rem
+  .syn-inline-actions
+    display flex
+    justify-content flex-end
+    margin-top 8px
   .pid-n-uid
     display flex
     flex-wrap wrap
