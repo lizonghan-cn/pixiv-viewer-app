@@ -3,7 +3,10 @@
     <div class="dlp">
       <div class="dlp-head">
         <div class="dlp-title">选择要下载的作品</div>
-        <div class="dlp-sub">{{ authorName }} · 共 {{ items.length }} 个，已选 {{ selectedCount }}</div>
+        <div class="dlp-sub">
+          {{ authorName }} · 共 {{ items.length }} 个，已选 {{ selectedCount }}
+          <span v-if="selectedCount" class="dlp-order-tip">（按打勾顺序下载）</span>
+        </div>
         <div class="dlp-actions">
           <van-checkbox v-model="allChecked" shape="square">全选</van-checkbox>
           <van-button size="small" type="primary" :disabled="!selectedCount" @click="confirm">
@@ -17,10 +20,12 @@
           <van-checkbox :value="!!checked[art.id]" shape="square" @click.stop="toggle(art.id)" />
           <div class="dlp-thumb">
             <Pximg :src="(art.images[0] && (art.images[0].m || art.images[0].s)) || ''" :alt="art.title" />
+            <div v-if="orderIndex[art.id]" class="dlp-order-badge">{{ orderIndex[art.id] }}</div>
           </div>
           <div class="dlp-info">
             <div class="dlp-name">{{ art.title }}</div>
             <div class="dlp-meta">
+              <span v-if="orderIndex[art.id]" class="dlp-order-text">第 {{ orderIndex[art.id] }} 个下载 · </span>
               {{ art.images.length }} 张 · {{ (art.created || '').slice(0, 10) }}
               <span v-if="art.x_restrict" class="dlp-r18">R-18</span>
             </div>
@@ -44,12 +49,21 @@ export default {
       items: [],
       authorName: '',
       checked: {},
+      order: [], // 勾选顺序（作品 id 数组），也就是下载顺序
       resolver: null,
     }
   },
   computed: {
     selectedCount() {
-      return this.items.filter(a => this.checked[a.id]).length
+      return this.order.length
+    },
+    // id -> 第几个下载（从 1 开始）
+    orderIndex() {
+      const map = {}
+      this.order.forEach((id, i) => {
+        map[id] = i + 1
+      })
+      return map
     },
     allChecked: {
       get() {
@@ -58,14 +72,16 @@ export default {
       set(v) {
         const checked = {}
         this.items.forEach(a => {
-          checked[a.id] = v
+          checked[a.id] = !!v
         })
         this.checked = checked
+        // 全选时按列表顺序编号；取消全选则清空
+        this.order = v ? this.items.map(a => a.id) : []
       },
     },
   },
   methods: {
-    /** 打开选择面板，返回 Promise<作品数组|null> */
+    /** 打开选择面板，返回 Promise<作品数组|null>（按勾选顺序） */
     open(items, authorName) {
       this.items = items || []
       this.authorName = authorName || ''
@@ -74,16 +90,27 @@ export default {
         checked[a.id] = true
       })
       this.checked = checked
+      this.order = this.items.map(a => a.id)
       this.visible = true
       return new Promise(resolve => {
         this.resolver = resolve
       })
     },
     toggle(id) {
-      this.$set(this.checked, id, !this.checked[id])
+      if (this.checked[id]) {
+        this.$set(this.checked, id, false)
+        this.order = this.order.filter(x => x !== id)
+      } else {
+        this.$set(this.checked, id, true)
+        if (!this.order.includes(id)) this.order = [...this.order, id]
+      }
     },
     confirm() {
-      const picked = this.items.filter(a => this.checked[a.id])
+      const byId = new Map(this.items.map(a => [a.id, a]))
+      const picked = this.order
+        .filter(id => this.checked[id])
+        .map(id => byId.get(id))
+        .filter(Boolean)
       this.close(picked)
     },
     cancel() {
@@ -123,6 +150,10 @@ export default {
   font-size 12px
   color #969799
 
+.dlp-order-tip
+  color #ee0a24
+  font-weight 600
+
 .dlp-actions
   display flex
   align-items center
@@ -143,6 +174,7 @@ export default {
   border-bottom 1px solid rgba(127,127,127,.12)
 
 .dlp-thumb
+  position relative
   width 84px
   height 84px
   flex-shrink 0
@@ -154,6 +186,27 @@ export default {
     width 100%
     height 100%
     object-fit cover
+
+.dlp-order-badge
+  position absolute
+  top 4px
+  left 4px
+  min-width 22px
+  height 22px
+  padding 0 5px
+  box-sizing border-box
+  border-radius 11px
+  background #ee0a24
+  color #fff
+  font-size 13px
+  font-weight 700
+  line-height 22px
+  text-align center
+  box-shadow 0 1px 4px rgba(0,0,0,.35)
+
+.dlp-order-text
+  color #ee0a24
+  font-weight 600
 
 .dlp-info
   min-width 0
