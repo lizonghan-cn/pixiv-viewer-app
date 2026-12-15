@@ -2,6 +2,11 @@
   <div class="user-illusts">
     <div class="illusts">
       <TopBar />
+      <AuthorBatchDownload
+        v-if="$route.query.type == 'manga' || !$route.query.type || $route.query.type == 'illust'"
+        :id="+$route.params.id"
+        :i-type="$route.query.type == 'manga' ? 'manga' : 'illust'"
+      />
       <AuthorIllusts :id="+$route.params.id" key="multi-illust" :i-type="$route.query.type" :not-from-artwork="notFromArtwork" />
     </div>
   </div>
@@ -9,12 +14,14 @@
 <script>
 import TopBar from '@/components/TopBar'
 import AuthorIllusts from './components/AuthorIllusts'
+import AuthorBatchDownload from './components/AuthorBatchDownload.vue'
 
 export default {
   name: 'AuthorIllustsFull',
   components: {
     TopBar,
     AuthorIllusts,
+    AuthorBatchDownload,
   },
   beforeRouteEnter(to, from, next) {
     next(vm => {

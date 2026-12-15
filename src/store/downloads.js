@@ -171,14 +171,15 @@ export function enqueueDownload({ source, fileName, options = {} } = {}) {
 }
 
 function pump() {
-  const running = state.tasks.filter(t => t.status == 'downloading' || t.status == 'postprocess').length
-  let slots = Math.max(0, MAX_CONCURRENT - running)
   for (const t of state.tasks) {
-    if (slots <= 0) break
-    if (t.status == 'queued') {
-      slots--
-      runTask(t)
-    }
+    if (t.status != 'queued') continue
+    const running = state.tasks.filter(x => x.status == 'downloading' || x.status == 'postprocess')
+    if (running.length >= MAX_CONCURRENT) break
+    const serial = !!(t.options && t.options.serial)
+    const serialBusy = running.some(x => x.options && x.options.serial)
+    // 串行队列（作者页批量下载）：同一时间只跑一个，也不和其他下载并行
+    if ((serial || serialBusy) && running.length > 0) break
+    runTask(t)
   }
 }
 

@@ -44,9 +44,12 @@
             <div class="share_btn" @click="share">
               <Icon class="icon" name="share" />
             </div>
-            <div class="dl_all_btn" title="下载该作者的插画" @click="downloadAllWorks">
-              <van-icon name="down" size="20" />
-            </div>
+            <AuthorBatchDownload
+              v-if="showBatchDownload"
+              :id="userInfo.id"
+              :author-name="userInfo.name"
+              :i-type="dlType"
+            />
             <div class="user_id_sns">
               <ul class="site-list">
                 <li class="site user_account">
@@ -254,7 +257,6 @@
         <van-loading v-show="loading" class="loading" size="60px" />
       </div>
     </div>
-    <AuthorDownloadPicker ref="dlPicker" />
   </div>
 </template>
 
@@ -266,8 +268,7 @@ import api, { localApi } from '@/api'
 import platform from '@/platform'
 import store from '@/store'
 import { getCache, setCache } from '@/utils/storage/siteCache'
-import { copyText, dealStatusBarOnLeave, dealStatusBarOnEnter, downloadFile } from '@/utils'
-import { getArtworkFileName } from '@/store/actions/filename'
+import { copyText, dealStatusBarOnLeave, dealStatusBarOnEnter } from '@/utils'
 import TopBar from '@/components/TopBar'
 import AuthorIllusts from './components/AuthorIllusts'
 import AuthorIllustSeries from './components/AuthorIllustSeries'
@@ -278,7 +279,7 @@ import AuthorNovels from './components/AuthorNovels.vue'
 import FavoriteNovels from './components/FavoriteNovels.vue'
 import AuthorCollections from './components/AuthorCollections.vue'
 import AuthorTwitterMedia from './components/AuthorTwitterMedia.vue'
-import AuthorDownloadPicker from './components/AuthorDownloadPicker.vue'
+import AuthorBatchDownload from './components/AuthorBatchDownload.vue'
 
 const { isDefFollowPrivate, isLongpressPrivateFollow } = store.state.appSetting
 
@@ -302,7 +303,7 @@ export default {
     AuthorNovelSeries,
     AuthorCollections,
     AuthorTwitterMedia,
-    AuthorDownloadPicker,
+    AuthorBatchDownload,
   },
   beforeRouteEnter(to, from, next) {
     dealStatusBarOnEnter()
@@ -358,6 +359,13 @@ export default {
       const id = this.$store.state?.user?.id
       return id && id == this.userInfo.id
     },
+    // 插画页 / 漫画页才显示批量下载按钮
+    showBatchDownload() {
+      return this.activeTab === 'illusts' || this.activeTab === 'manga'
+    },
+    dlType() {
+      return this.activeTab === 'manga' ? 'manga' : 'illust'
+    },
   },
   watch: {
     $route() {
@@ -373,57 +381,6 @@ export default {
     this.init()
   },
   methods: {
-    // 下载该作者的插画：拉完列表后弹出选择面板，勾选要下的作品
-    async downloadAllWorks() {
-      const id = this.userInfo.id
-      if (!id) return
-
-      const loading = this.$toast.loading({ message: '正在获取作品列表…', forbidClick: true })
-      let list = []
-      try {
-        for (let p = 1; p <= 40; p++) {
-          const r = await api.getMemberArtwork(id, p)
-          if (r.status !== 0 || !r.data || !r.data.length) break
-          list = list.concat(r.data)
-          if (!r.hasNext) break
-        }
-      } catch (e) {
-        console.warn('fetch author works failed:', e)
-      }
-      loading.clear()
-      if (!list.length) {
-        this.$toast('没有取到作品')
-        return
-      }
-
-      // 让用户勾选要下哪些
-      const picker = this.$refs.dlPicker
-      const picked = picker ? await picker.open(list, this.userInfo.name) : list
-      if (!picked || !picked.length) return
-
-      const subDir = store.state.appSetting.dlSubDirByAuthor ? this.userInfo.name : undefined
-      let queued = 0
-      let skipped = 0
-      for (const art of picked) {
-        // 动图走的是另一套打包流程，这里先跳过
-        if (art.type === 'ugoira') {
-          skipped++
-          continue
-        }
-        for (let i = 0; i < art.images.length; i++) {
-          const img = art.images[i]
-          const src = img.o || img.l || img.m
-          if (!src) continue
-          const ext = (src.split('.').pop() || 'jpg').split('?')[0]
-          const fileName = `${getArtworkFileName(art, i)}.${ext}`
-          downloadFile(src, fileName, { subDir, kind: 'illust', artworkId: art.id })
-          queued++
-        }
-      }
-      this.$toast(
-        `已加入下载队列：${queued} 张${skipped ? `，跳过动图 ${skipped} 个` : ''}`
-      )
-    },
     init() {
       this.loading = true
       const id = +this.$route.params.id
@@ -871,15 +828,6 @@ export default {
   margin 20px 0
   ::v-deep .van-button
     width 100px
-
-.dl_all_btn
-  position: fixed;
-  top: 0.99rem;
-  right 2.1rem;
-  z-index: 99;
-  cursor pointer;
-  color #fafafa;
-  filter: drop-shadow(0.02667rem 0.05333rem 0.05333rem rgba(0, 0, 0, 0.35));
 
 .share_btn
   position: fixed;
