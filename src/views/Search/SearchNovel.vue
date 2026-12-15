@@ -456,7 +456,10 @@ export default {
         this.skipSynonymOnce = false
         return keywords
       }
-      const res = await api.getTagSynonyms(keywords)
+      let res = { groups: [], ambiguous: [] }
+      try {
+        res = await api.getTagSynonyms(keywords)
+      } catch (e) {}
       const ambiguous = res.ambiguous || []
       if (ambiguous.length) {
         const picker = this.$refs.ambiguous

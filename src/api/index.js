@@ -5,7 +5,7 @@ import { SessionStorage } from '@/utils/storage'
 import { getCache, setCache } from '@/utils/storage/siteCache'
 import { i18n } from '@/i18n'
 import { filterCensoredIllusts, filterCensoredNovels, isBlockTagHit, mintFilter } from '@/utils/filter'
-import { PXIMG_PROXY_BASE, PIXIV_NOW_URL, PIXIV_NEXT_URL, COMMON_PROXY, COMMON_IMAGE_PROXY, PXIMG_PID_BASE } from '@/consts'
+import { PXIMG_PROXY_BASE, PIXIV_NOW_URL, PIXIV_NEXT_URL, COMMON_PROXY, COMMON_IMAGE_PROXY, PXIMG_PID_BASE, UA_Header } from '@/consts'
 import { setProperFontSize } from '@/utils'
 
 const isSupportWebP = (() => {
@@ -1508,10 +1508,16 @@ const api = {
     const key = String(word || '').trim()
     if (!key) return { groups: [], ambiguous: [] }
     if (!synonymCache.has(key)) {
-      const p = fetch(`${PIXIV_NEXT_URL}/api/tags/synonyms?q=${encodeURIComponent(key)}`, { headers: UA_Header })
-        .then(r => (r.ok ? r.json() : null))
-        .then(d => ({ groups: (d && d.groups) || [], ambiguous: (d && d.ambiguous) || [] }))
-        .catch(() => ({ groups: [], ambiguous: [] }))
+      // 永远不抛异常：接口挂了就当没命中，不能卡住搜索流程
+      const p = (async () => {
+        try {
+          const r = await fetch(`${PIXIV_NEXT_URL}/api/tags/synonyms?q=${encodeURIComponent(key)}`, { headers: UA_Header })
+          const d = r.ok ? await r.json() : null
+          return { groups: (d && d.groups) || [], ambiguous: (d && d.ambiguous) || [] }
+        } catch (e) {
+          return { groups: [], ambiguous: [] }
+        }
+      })()
       synonymCache.set(key, p)
     }
     return synonymCache.get(key)
