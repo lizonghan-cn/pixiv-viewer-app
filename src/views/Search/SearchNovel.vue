@@ -23,7 +23,7 @@
         </div>
       </div>
       <div
-        v-if="keywords.trim() && artList.length"
+        v-if="keywords.trim() && artList.length && !isSeriesMode"
         class="show_pop_icon"
         @click="(showPopPreview = !showPopPreview)"
       >
@@ -93,7 +93,8 @@
       <div v-show="keywords.trim()" class="search_params">
         <van-dropdown-menu class="search_param_sel" active-color="#f2c358">
           <template v-if="!showPopPreview">
-            <van-dropdown-item v-model="searchParams.mode" :options="searchModes" />
+            <van-dropdown-item v-model="searchParams.mode" :options="availableSearchModes" />
+            <van-dropdown-item v-model="searchParams.series" :options="seriesOptions" />
             <van-dropdown-item v-model="searchParams.sort" :options="searchOrders" />
             <van-dropdown-item v-model="usersIriTag" :options="usersIriTags" />
           </template>
@@ -131,14 +132,14 @@
             </div>
           </van-dropdown-item>
           <template v-if="!showPopPreview">
-            <van-dropdown-item v-model="searchParams.duration" :disabled="isWebLangMode" :options="searchDuration" />
-            <van-dropdown-item v-model="searchParams.search_ai_type" :disabled="!isAIOn || isWebLangMode" :options="searchAIOptions" />
+            <van-dropdown-item v-model="searchParams.duration" :disabled="isWebLangMode || isSeriesMode" :options="searchDuration" />
+            <van-dropdown-item v-model="searchParams.search_ai_type" :disabled="!isAIOn || isWebLangMode || isSeriesMode" :options="searchAIOptions" />
             <van-dropdown-item v-model="searchParams.searchR18Type" :disabled="!isR18On" :options="searchR18Options" />
             <van-dropdown-item v-model="searchParams.lang" :title="searchLangLabel" :options="searchLangOptions" />
             <van-dropdown-item v-model="searchParams.searchTextLength" :disabled="!!searchParams.searchReadingTime || isWebLangMode" :options="searchTextLengthOptions" />
-            <van-dropdown-item v-model="searchParams.searchReadingTime" :disabled="!!searchParams.searchTextLength || isWebLangMode" :options="searchReadingTimeOptions" />
-            <van-dropdown-item v-model="searchParams.genre" :disabled="isWebLangMode" :title="searchGeneLabel" :options="searchGeneOptions" />
-            <van-dropdown-item v-model="searchParams.include_potential_violation_works" :disabled="isWebLangMode" :options="searchPotentialViolations" />
+            <van-dropdown-item v-model="searchParams.searchReadingTime" :disabled="!!searchParams.searchTextLength || isWebLangMode || isSeriesMode" :options="searchReadingTimeOptions" />
+            <van-dropdown-item v-model="searchParams.genre" :disabled="isWebLangMode || isSeriesMode" :title="searchGeneLabel" :options="searchGeneOptions" />
+            <van-dropdown-item v-model="searchParams.include_potential_violation_works" :disabled="isWebLangMode || isSeriesMode" :options="searchPotentialViolations" />
           </template>
         </van-dropdown-menu>
       </div>
@@ -226,6 +227,7 @@ export default {
       maxDate: new Date(),
       searchParams: {
         mode: 'partial_match_for_tags',
+        series: '',
         sort: 'date_desc',
         duration: '',
         start_date: '',
@@ -244,6 +246,10 @@ export default {
         { text: this.$t('search.mode.exact'), value: 'exact_match_for_tags' },
         { text: this.$t('-cm0i-Kb6i1rhmSk3FXnf'), value: 'text' },
         { text: this.$t('dMmUqu2l6ysykwKgWNf2g'), value: 'keyword' },
+      ],
+      seriesOptions: [
+        { text: '单篇', value: '' },
+        { text: '按系列显示', value: '1' },
       ],
       searchOrders: [
         { text: this.$t('search.date.desc'), value: 'date_desc' },
@@ -319,6 +325,16 @@ export default {
     isWebLangMode() {
       return !!this.searchParams.lang
     },
+    // 「按系列显示」同样走网页版接口（gs=1），只支持标签检索
+    isSeriesMode() {
+      return !!this.searchParams.series
+    },
+    availableSearchModes() {
+      if (this.isSeriesMode) {
+        return this.searchModes.filter(e => ['partial_match_for_tags', 'exact_match_for_tags'].includes(e.value))
+      }
+      return this.searchModes
+    },
     isLoggedIn() {
       return store.getters.isLoggedIn
     },
@@ -358,6 +374,29 @@ export default {
       deep: true,
       handler(val) {
         console.log('val: ', val)
+        // 按系列显示只支持标签检索；切过去时把不支持的筛选清掉让下拉状态保持一致
+        if (val.series) {
+          if (val.mode !== 'partial_match_for_tags' && val.mode !== 'exact_match_for_tags') {
+            this.searchParams.mode = 'partial_match_for_tags'
+            return
+          }
+          if (val.duration) {
+            this.searchParams.duration = ''
+            return
+          }
+          if (val.searchReadingTime) {
+            this.searchParams.searchReadingTime = ''
+            return
+          }
+          if (val.genre) {
+            this.searchParams.genre = ''
+            return
+          }
+          if (val.search_ai_type) {
+            this.searchParams.search_ai_type = ''
+            return
+          }
+        }
         // window.umami?.track('search_novel_params', { val })
         if (this.showPopPreview) {
           this.$refs.popPreview.getList()
@@ -629,7 +668,8 @@ export default {
       }
 
       // 按作品语言搜索走网页版接口：翻完 10 页（300 条）后用日期游标接着往更早的区间翻
-      const isLangMode = !!params.work_lang
+      const isSeriesMode = !!params.series
+      const isLangMode = !!params.work_lang && !isSeriesMode
       if (isLangMode) {
         // 网页版接口用不到这些筛选，清掉免得进了缓存 key 又不起作用
         ;['duration', 'search_ai_type', 'searchTextLength', 'searchReadingTime',
@@ -639,7 +679,9 @@ export default {
       }
 
       this.loading = true
-      const res = await api.searchNovel(val, isLangMode ? 1 : this.curPage, params)
+      const res = isSeriesMode
+        ? await api.searchNovelSeries(val, this.curPage, params)
+        : await api.searchNovel(val, isLangMode ? 1 : this.curPage, params)
       if (res.status === 0) {
         if (res.rawLen) {
           let artList = res.data
@@ -691,6 +733,14 @@ export default {
       }
     },
     toArtwork(id) {
+      const art = this.artList.find(e => e.id == id)
+      if (art && art.is_series_entry) {
+        this.$router.push({
+          name: 'NovelSeries',
+          params: { id },
+        })
+        return
+      }
       this.$router.push({
         name: 'NovelDetail',
         params: { id },

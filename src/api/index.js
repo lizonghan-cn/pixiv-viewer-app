@@ -158,6 +158,55 @@ const parseNovel = data => {
   return artwork
 }
 
+// 网页版搜索「以系列为单位显示」返回的条目：
+// 系列条目的 id 是系列 ID、总字数在 textLength、话数在 episodeCount；
+// 单篇条目的 id 只是系列占位，真正的小说 ID 在 novelId 里。
+const parseWebNovelSeries = data => {
+  const urls = (data.cover && data.cover.urls) || {}
+  const pickUrl = (...keys) => {
+    for (const k of keys) {
+      if (urls[k]) return urls[k]
+    }
+    return ''
+  }
+  const images = [{
+    s: imgProxy(pickUrl('128x128', '240mw', '480mw', '1200x1200')),
+    m: imgProxy(pickUrl('480mw', '240mw', '1200x1200', '128x128')),
+    l: imgProxy(pickUrl('1200x1200', '480mw', '240mw', '128x128')),
+  }]
+  const isOneshot = !!data.isOneshot
+  const avatarUrl = data.profileImageUrl || ''
+  const authorAvatar = avatarUrl && !avatarUrl.includes('s.pximg.net') ? imgProxy(avatarUrl) : avatarUrl
+
+  return {
+    id: isOneshot ? Number(data.novelId || data.id) : Number(data.id),
+    title: data.title || '',
+    caption: data.caption || '',
+    images,
+    author: {
+      id: Number(data.userId),
+      name: data.userName || '',
+      avatar: authorAvatar,
+    },
+    tags: (data.tags || []).map(name => ({ name })),
+    created: data.createDateTime || data.publishedDateTime || '',
+    updated: data.updateDateTime || '',
+    count: data.episodeCount || 1,
+    view: 0,
+    like: data.bookmarkCount || 0,
+    text_length: data.textLength || 0,
+    x_restrict: data.xRestrict || 0,
+    illust_ai_type: data.aiType || 0,
+    is_original: data.isOriginal,
+    is_series_entry: !isOneshot,
+    series_id: isOneshot ? null : Number(data.id),
+    episode_count: isOneshot ? null : (data.episodeCount || null),
+    published_episode_count: data.publishedEpisodeCount || null,
+    latest_episode_id: data.latestEpisodeId ? Number(data.latestEpisodeId) : null,
+    is_concluded: !!data.isConcluded,
+  }
+}
+
 function parseWebRankIllust(d, mode, content) {
   const url = 'https://i.pximg.net' + d.url.replace('/-/', '/')
   const images = [{
@@ -1501,6 +1550,59 @@ const api = {
     }
 
     return { status: 0, data: filterCensoredNovels(searchList), hasNext, rawLen: searchList.length, nextCursor }
+  },
+
+  // 「按系列显示」：走 Pixiv 网页版搜索接口（gs=1 以系列为单位；带登录 cookie 才能搜到 R-18）
+  async searchNovelSeries(word, page = 1, params = {}) {
+    const cacheKey = `searchList_novel_series_v1_${word}_${page}_${JSON.stringify(params)}`
+    let searchList
+    let hasNext
+
+    const cached = SessionStorage.get(cacheKey)
+    if (cached) {
+      searchList = cached.list
+      hasNext = cached.hasNext
+    }
+
+    if (!searchList) {
+      const webParams = {
+        word,
+        order: params.sort === 'date_asc' ? 'date' : 'date_d',
+        mode: 'all',
+        p: page,
+        s_mode: params.mode === 'exact_match_for_tags' ? 's_tag_full' : 's_tag',
+        gs: 1,
+        lang: 'zh',
+      }
+      if (params.work_lang) webParams.work_lang = params.work_lang
+      if (params.text_length_min) webParams.tlt = Number(params.text_length_min)
+      if (params.text_length_max) webParams.tgt = Number(params.text_length_max)
+      if (params.start_date) webParams.scd = params.start_date
+      if (params.end_date) webParams.ecd = params.end_date
+
+      let data = null
+      try {
+        // 服务端路由会再 decodeURIComponent 一次，这里编码两层
+        const args = encodeURIComponent(encodeURIComponent(JSON.stringify(['novels', word, webParams])))
+        const r = await fetch(`${PIXIV_NEXT_URL}/api/pixiv-web-api/search?args=${args}`, { headers: UA_Header })
+        if (r.ok) data = await r.json()
+      } catch (e) {}
+
+      const novelBlock = data && data.novel
+      if (novelBlock && Array.isArray(novelBlock.data)) {
+        searchList = novelBlock.data.map(parseWebNovelSeries)
+        const lastPage = Number(novelBlock.lastPage) || 1
+        hasNext = page < lastPage
+        SessionStorage.set(cacheKey, { list: searchList, hasNext }, 60 * 60 * 1)
+      } else {
+        return {
+          status: -1,
+          msg: i18n.t('tips.net_err'),
+        }
+      }
+    }
+
+    return { status: 0, data: filterCensoredNovels(searchList), hasNext, rawLen: searchList.length }
   },
 
   // 标签同义词：命中的组用于「半自动展开」，同名角色返回可选作品，一次会话内缓存

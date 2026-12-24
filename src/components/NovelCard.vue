@@ -14,6 +14,7 @@
       </div>
       <div class="novel_tips">
         <van-tag v-if="index">#{{ index }}</van-tag>
+        <van-tag v-if="artwork.is_series_entry && artwork.episode_count" color="#e8f3ff" text-color="#1989fa">系列 · {{ artwork.episode_count }}话</van-tag>
         <van-tag v-if="tagText" :color="tagText === 'R-18' ? '#fb7299' : '#ff3f3f'">{{ tagText }}</van-tag>
         <van-tag v-if="isAiIllust" color="#536cb8">&nbsp;AI&nbsp;</van-tag>
         <van-tag color="#cdeefe" text-color="#0b6aaf">{{ $t('P8RGkre-rnlFxZ18aH2VW', [convertToK(artwork.text_length)]) }}</van-tag>
