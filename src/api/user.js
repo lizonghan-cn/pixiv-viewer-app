@@ -45,23 +45,37 @@ const doGet = (url, params, config = {}) => {
  */
 const doPost = (url, data, config = {}) => {
   nprogress.start()
+  const headers = {
+    'Content-Type': 'application/json',
+    'Origin': 'https://pixiv.pictures',
+    'x-auth': LocalStorage.get('PXV_NOW_COOKIE') || '',
+    'x-csrf-token': sessionStorage.getItem('PXV_NOW_CSRFTOKEN') || '',
+    ...UA_Header,
+  }
+  // 覆盖默认头时忽略大小写，避免同时出现 Content-Type / content-type
+  Object.entries(config.headers || {}).forEach(([k, v]) => {
+    Object.keys(headers).forEach(hk => {
+      if (hk.toLowerCase() === k.toLowerCase()) delete headers[hk]
+    })
+    headers[k] = v
+  })
   return fetch(PIXIV_NOW_URL + url, {
     method: 'POST',
     referrerPolicy: 'origin',
     body: JSON.stringify(data),
     ...config,
-    headers: {
-      'Content-Type': 'application/json',
-      'Origin': 'https://pixiv.pictures',
-      'x-auth': LocalStorage.get('PXV_NOW_COOKIE') || '',
-      'x-csrf-token': sessionStorage.getItem('PXV_NOW_CSRFTOKEN') || '',
-      ...UA_Header,
-      ...config.headers,
-    },
+    headers,
   }).then(res => {
     nprogress.done()
     if (!res.ok) throw new Error('Not ok.')
-    return res.json()
+    return res.text().then(text => {
+      if (!text) return []
+      try {
+        return JSON.parse(text)
+      } catch (e) {
+        return text
+      }
+    })
   }).then(res => {
     return { data: res }
   }).catch(error => {
@@ -403,6 +417,17 @@ export async function isIllustBookmarked(id) {
   return res
 }
 
+export async function isNovelBookmarked(id) {
+  const key = `isFavNovel.${id}`
+  let res = await getCache(key)
+  if (res === void 0) {
+    const { data } = await doGet(`/ajax/novel/${id}/bookmarkData?_vercel_no_cache=1&_t=${Date.now()}`)
+    res = data?.bookmarkData?.id || null
+    setCache(key, res, 60 * 30)
+  }
+  return res
+}
+
 export async function isUserFollowed(id) {
   const key = `isFollowed.${id}`
   let res = await getCache(key)
@@ -445,14 +470,44 @@ export async function removeBookmark(bookmark_id) {
   })
 }
 
-export async function addFollow(user_id) {
+export async function addNovelBookmark(novel_id, restrict = 'public', tags) {
+  return doPost('/ajax/novels/bookmarks/add', {
+    novel_id,
+    restrict: restrict === 'private' ? 1 : 0,
+    comment: '',
+    tags: Array.isArray(tags) ? tags : [],
+  }).then(res => {
+    if (!res.error) {
+      setCache(`isFavNovel.${novel_id}`, String(res.data || '') || null, 60 * 30)
+    }
+    return res
+  })
+}
+
+export async function removeNovelBookmark(bookmark_id, novel_id) {
+  return doPost('/ajax/novels/bookmarks/delete', {}, {
+    body: `del=1&book_id=${bookmark_id}`,
+    headers: {
+      'accept': 'application/json',
+      'content-type': 'application/x-www-form-urlencoded; charset=utf-8',
+    },
+  }).then(res => {
+    if (!res.error) {
+      if (novel_id) setCache(`isFavNovel.${novel_id}`, null, 60 * 30)
+      setCache('lastFavNovel', Date.now())
+    }
+    return res
+  })
+}
+
+export async function addFollow(user_id, restrict = 'public') {
   return doPost('/bookmark_add.php', {}, {
     body: objectToQueryString({
       mode: 'add',
       type: 'user',
       user_id,
       tag: '',
-      restrict: 0,
+      restrict: restrict === 'private' ? 1 : 0,
       format: 'json',
     }).slice(1),
     headers: {

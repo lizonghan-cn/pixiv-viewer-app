@@ -265,6 +265,7 @@ import { mapGetters } from 'vuex'
 import { Dialog } from '@/lib/vant-apis'
 import _ from '@/lib/lodash'
 import api, { localApi } from '@/api'
+import { existsSessionId, isUserFollowed, addFollow, removeFollow } from '@/api/user'
 import platform from '@/platform'
 import store from '@/store'
 import { getCache, setCache } from '@/utils/storage/siteCache'
@@ -348,7 +349,7 @@ export default {
       return null
     },
     showFollowBtn() {
-      if (!localApi.APP_CONFIG.useLocalAppApi) return false
+      if (!localApi.APP_CONFIG.useLocalAppApi && !existsSessionId()) return false
       const id = this.$store.state?.user?.id
       return id && id != this.userInfo.id
     },
@@ -457,8 +458,11 @@ export default {
     },
     async toggleFollow(restrict) {
       this.favLoading = true
+      const useLocal = localApi.APP_CONFIG.useLocalAppApi
       if (this.isFollowed) {
-        const isOk = await localApi.userFollowDelete(this.userInfo.id)
+        const isOk = useLocal
+          ? await localApi.userFollowDelete(this.userInfo.id)
+          : !(await removeFollow(this.userInfo.id)).error
         this.favLoading = false
         if (isOk) {
           this.userInfo.is_followed = false
@@ -470,7 +474,9 @@ export default {
         if (!restrict && isDefFollowPrivate) {
           restrict = 'private'
         }
-        const isOk = await localApi.userFollowAdd(this.userInfo.id, restrict)
+        const isOk = useLocal
+          ? await localApi.userFollowAdd(this.userInfo.id, restrict)
+          : !(await addFollow(this.userInfo.id, restrict)).error
         this.favLoading = false
         if (isOk) {
           this.userInfo.is_followed = true
@@ -495,6 +501,11 @@ export default {
       if (res.status === 0) {
         this.userInfo = res.data
         this.loading = false
+        if (!localApi.APP_CONFIG.useLocalAppApi && existsSessionId()) {
+          isUserFollowed(id).then(followed => {
+            if (this.userInfo.id == id) this.userInfo.is_followed = followed
+          })
+        }
         this.$nextTick(() => {
           this.commentHeight = this.$refs.comment.clientHeight
         })

@@ -183,6 +183,7 @@ import _ from '@/lib/lodash'
 import { mapGetters } from 'vuex'
 import { Dialog, ImagePreview } from '@/lib/vant-apis'
 import api, { getBookmarkRestrictTags, localApi } from '@/api'
+import { existsSessionId, isNovelBookmarked, addNovelBookmark, removeNovelBookmark, addFollow } from '@/api/user'
 import store, { novelTextConfig } from '@/store'
 import platform from '@/platform'
 import { getArtworkFileName } from '@/store/actions/filename'
@@ -293,7 +294,8 @@ export default {
         seriesTitle: '',
         _resolvePause: null,
       },
-      showBookmarkBtn: localApi.APP_CONFIG.useLocalAppApi,
+      showBookmarkBtn: localApi.APP_CONFIG.useLocalAppApi || existsSessionId(),
+      bookmarkId: null,
       favLoading: false,
       translateLoading: false,
       isTranslated: false,
@@ -396,6 +398,7 @@ export default {
       this.loading = true
       const id = +this.$route.params.id
       this.artwork = {}
+      this.bookmarkId = null
       this.novelText = {}
       this.novelHtml = ''
       Promise.all([
@@ -440,6 +443,9 @@ export default {
       if (this.loadSeq !== seq) return
       if (res.status === 0) {
         this.artwork = res.data
+        if (!localApi.APP_CONFIG.useLocalAppApi && existsSessionId()) {
+          this.checkBookmark()
+        }
 
         if (this.isCensored(this.artwork)) {
           this.$toast({
@@ -462,34 +468,77 @@ export default {
         })
       }
     },
+    checkBookmark() {
+      const novelId = this.artwork.id
+      if (!novelId) return
+      isNovelBookmarked(novelId).then(id => {
+        if (this.artwork.id != novelId) return
+        this.bookmarkId = id || null
+        this.artwork.is_bookmarked = !!id
+      })
+    },
     toggleBookmark() {
       this.favLoading = true
-      if (this.artwork.is_bookmarked) {
-        localApi.novelBookmarkDelete(this.artwork.id).then(isOk => {
-          this.favLoading = false
-          if (isOk) {
-            this.artwork.is_bookmarked = false
-            toggleBookmarkCache(this.artwork, false, true)
-          } else {
-            this.$toast(this.$t('artwork.unfav_fail'))
-          }
-        })
+      const useLocal = localApi.APP_CONFIG.useLocalAppApi
+      if (this.artwork.is_bookmarked || this.bookmarkId) {
+        if (useLocal) {
+          localApi.novelBookmarkDelete(this.artwork.id).then(isOk => {
+            this.favLoading = false
+            if (isOk) {
+              this.artwork.is_bookmarked = false
+              this.bookmarkId = null
+              toggleBookmarkCache(this.artwork, false, true)
+            } else {
+              this.$toast(this.$t('artwork.unfav_fail'))
+            }
+          })
+        } else {
+          removeNovelBookmark(this.bookmarkId, this.artwork.id).then(({ error }) => {
+            this.favLoading = false
+            if (error) {
+              this.$toast(this.$t('artwork.unfav_fail'))
+            } else {
+              this.artwork.is_bookmarked = false
+              this.bookmarkId = null
+              toggleBookmarkCache(this.artwork, false, true)
+            }
+          })
+        }
       } else {
-        localApi.novelBookmarkAdd(
-          this.artwork.id,
-          isDefBookmarkPrivate ? 'private' : void 0,
-          isDefBookmarkAddTags ? this.artwork.tags.map(e => e.name) : void 0
-        ).then(isOk => {
-          this.favLoading = false
-          if (isOk) {
-            this.artwork.is_bookmarked = true
-            toggleBookmarkCache(this.artwork, true, true)
-            this.autoAddFollow()
-            if (isAutoDownLoadAfterBookmark) this.downloadNovel()
-          } else {
-            this.$toast(this.$t('artwork.fav_fail'))
-          }
-        })
+        if (useLocal) {
+          localApi.novelBookmarkAdd(
+            this.artwork.id,
+            isDefBookmarkPrivate ? 'private' : void 0,
+            isDefBookmarkAddTags ? this.artwork.tags.map(e => e.name) : void 0
+          ).then(isOk => {
+            this.favLoading = false
+            if (isOk) {
+              this.artwork.is_bookmarked = true
+              toggleBookmarkCache(this.artwork, true, true)
+              this.autoAddFollow()
+              if (isAutoDownLoadAfterBookmark) this.downloadNovel()
+            } else {
+              this.$toast(this.$t('artwork.fav_fail'))
+            }
+          })
+        } else {
+          addNovelBookmark(
+            this.artwork.id,
+            isDefBookmarkPrivate ? 'private' : 'public',
+            isDefBookmarkAddTags ? this.artwork.tags.map(e => e.name) : void 0
+          ).then(({ data, error }) => {
+            this.favLoading = false
+            if (error) {
+              this.$toast(this.$t('artwork.fav_fail'))
+            } else {
+              this.artwork.is_bookmarked = true
+              this.bookmarkId = data || null
+              toggleBookmarkCache(this.artwork, true, true)
+              this.autoAddFollow()
+              if (isAutoDownLoadAfterBookmark) this.downloadNovel()
+            }
+          })
+        }
       }
     },
     async autoAddFollow() {
@@ -497,7 +546,9 @@ export default {
       const isFollowedCacheKey = `member_is_followed_${this.artwork.author.id}`
       if (await getCache(isFollowedCacheKey)) return
       this.favLoading = true
-      const isOk = await localApi.userFollowAdd(this.artwork.author.id, isDefFollowPrivate ? 'private' : 'public')
+      const isOk = localApi.APP_CONFIG.useLocalAppApi
+        ? await localApi.userFollowAdd(this.artwork.author.id, isDefFollowPrivate ? 'private' : 'public')
+        : !(await addFollow(this.artwork.author.id, isDefFollowPrivate ? 'private' : 'public')).error
       this.favLoading = false
       if (!isOk) {
         this.$toast(this.$t('user.follow_fail'))
@@ -514,10 +565,18 @@ export default {
     },
     async showBookmarkDialog(/** @type {Event} */ ev) {
       ev.preventDefault()
-      if (this.artwork.is_bookmarked) return
+      if (this.artwork.is_bookmarked || this.bookmarkId) return
+      const useLocal = localApi.APP_CONFIG.useLocalAppApi
       const action = async (restrict, tags) => {
         this.favLoading = true
-        const isOk = await localApi.novelBookmarkAdd(this.artwork.id, restrict, tags)
+        let isOk
+        if (useLocal) {
+          isOk = await localApi.novelBookmarkAdd(this.artwork.id, restrict, tags)
+        } else {
+          const res = await addNovelBookmark(this.artwork.id, restrict, tags)
+          isOk = !res.error
+          if (isOk) this.bookmarkId = res.data || null
+        }
         this.favLoading = false
         if (isOk) {
           this.artwork.is_bookmarked = true

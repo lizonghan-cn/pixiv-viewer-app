@@ -242,7 +242,7 @@ import _ from '@/lib/lodash'
 import store from '@/store'
 import { copyText, downloadFile, formatIntlDate, formatIntlNumber } from '@/utils'
 import { isCNLocale } from '@/i18n'
-import { isIllustBookmarked, addBookmark, removeBookmark } from '@/api/user'
+import { isIllustBookmarked, addBookmark, removeBookmark, addFollow } from '@/api/user'
 import { getBookmarkRestrictTags, localApi } from '@/api'
 import { getCache, setCache, toggleBookmarkCache } from '@/utils/storage/siteCache'
 import { isAiIllust } from '@/utils/filter'
@@ -425,7 +425,9 @@ export default {
       const isFollowedCacheKey = `member_is_followed_${this.artwork.author.id}`
       if (await getCache(isFollowedCacheKey)) return
       this.favLoading = true
-      const isOk = await localApi.userFollowAdd(this.artwork.author.id, isDefFollowPrivate ? 'private' : 'public')
+      const isOk = localApi.APP_CONFIG.useLocalAppApi
+        ? await localApi.userFollowAdd(this.artwork.author.id, isDefFollowPrivate ? 'private' : 'public')
+        : !(await addFollow(this.artwork.author.id, isDefFollowPrivate ? 'private' : 'public')).error
       this.favLoading = false
       if (!isOk) {
         this.$toast(this.$t('user.follow_fail'))
