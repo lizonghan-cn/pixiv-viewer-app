@@ -265,7 +265,7 @@ import { mapGetters } from 'vuex'
 import { Dialog } from '@/lib/vant-apis'
 import _ from '@/lib/lodash'
 import api, { localApi } from '@/api'
-import { existsSessionId, isUserFollowed, addFollow, removeFollow } from '@/api/user'
+import { existsSessionId, isUserFollowed, followUserByServer, unfollowUserByServer } from '@/api/user'
 import platform from '@/platform'
 import store from '@/store'
 import { getCache, setCache } from '@/utils/storage/siteCache'
@@ -462,7 +462,7 @@ export default {
       if (this.isFollowed) {
         const isOk = useLocal
           ? await localApi.userFollowDelete(this.userInfo.id)
-          : !(await removeFollow(this.userInfo.id)).error
+          : !(await unfollowUserByServer(this.userInfo.id)).error
         this.favLoading = false
         if (isOk) {
           this.userInfo.is_followed = false
@@ -476,7 +476,7 @@ export default {
         }
         const isOk = useLocal
           ? await localApi.userFollowAdd(this.userInfo.id, restrict)
-          : !(await addFollow(this.userInfo.id, restrict)).error
+          : !(await followUserByServer(this.userInfo.id, restrict)).error
         this.favLoading = false
         if (isOk) {
           this.userInfo.is_followed = true

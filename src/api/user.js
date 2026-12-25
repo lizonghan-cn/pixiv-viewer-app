@@ -6,7 +6,7 @@ import { imgProxy, parseWebApiIllust } from '.'
 import { getCache, setCache } from '@/utils/storage/siteCache'
 import { LocalStorage } from '@/utils/storage'
 import store from '@/store'
-import { PIXIV_NOW_URL, UA_Header } from '@/consts'
+import { PIXIV_NEXT_URL, PIXIV_NOW_URL, UA_Header } from '@/consts'
 
 /**
  * @param {string} url
@@ -498,6 +498,33 @@ export async function removeNovelBookmark(bookmark_id, novel_id) {
     }
     return res
   })
+}
+
+export async function followUserByServer(user_id, restrict = 'public') {
+  const r = restrict === 'private' ? 'private' : 'public'
+  const res = await fetch(`${PIXIV_NEXT_URL}/api/pixiv/user_follow_add?id=${encodeURIComponent(user_id)}&restrict=${r}`, {
+    headers: { ...UA_Header },
+  }).then(async resp => {
+    if (!resp.ok) throw new Error('Not ok.')
+    return { data: await resp.json().catch(() => ({})) }
+  }).catch(error => ({ error }))
+  if (!res.error) {
+    setCache(`isFollowed.${user_id}`, true, 60 * 30)
+  }
+  return res
+}
+
+export async function unfollowUserByServer(user_id) {
+  const res = await fetch(`${PIXIV_NEXT_URL}/api/pixiv/user_follow_delete?id=${encodeURIComponent(user_id)}`, {
+    headers: { ...UA_Header },
+  }).then(async resp => {
+    if (!resp.ok) throw new Error('Not ok.')
+    return { data: await resp.json().catch(() => ({})) }
+  }).catch(error => ({ error }))
+  if (!res.error) {
+    setCache(`isFollowed.${user_id}`, false, 60 * 30)
+  }
+  return res
 }
 
 export async function addFollow(user_id, restrict = 'public') {

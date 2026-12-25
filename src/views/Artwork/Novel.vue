@@ -183,7 +183,7 @@ import _ from '@/lib/lodash'
 import { mapGetters } from 'vuex'
 import { Dialog, ImagePreview } from '@/lib/vant-apis'
 import api, { getBookmarkRestrictTags, localApi } from '@/api'
-import { existsSessionId, isNovelBookmarked, addNovelBookmark, removeNovelBookmark, addFollow } from '@/api/user'
+import { existsSessionId, isNovelBookmarked, addNovelBookmark, removeNovelBookmark, followUserByServer } from '@/api/user'
 import store, { novelTextConfig } from '@/store'
 import platform from '@/platform'
 import { getArtworkFileName } from '@/store/actions/filename'
@@ -548,7 +548,7 @@ export default {
       this.favLoading = true
       const isOk = localApi.APP_CONFIG.useLocalAppApi
         ? await localApi.userFollowAdd(this.artwork.author.id, isDefFollowPrivate ? 'private' : 'public')
-        : !(await addFollow(this.artwork.author.id, isDefFollowPrivate ? 'private' : 'public')).error
+        : !(await followUserByServer(this.artwork.author.id, isDefFollowPrivate ? 'private' : 'public')).error
       this.favLoading = false
       if (!isOk) {
         this.$toast(this.$t('user.follow_fail'))
