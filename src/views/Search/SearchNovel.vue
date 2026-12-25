@@ -681,7 +681,7 @@ export default {
       this.loading = true
       const res = isSeriesMode
         ? await api.searchNovelSeries(val, this.curPage, params)
-        : await api.searchNovel(val, isLangMode ? 1 : this.curPage, params)
+        : await api.searchNovel(val, this.curPage, params)
       if (res.status === 0) {
         if (res.rawLen) {
           let artList = res.data
